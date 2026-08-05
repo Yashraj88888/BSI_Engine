@@ -1,0 +1,83 @@
+"""On-device anomaly detection — Z-score / robust-Z outlier flagging.
+
+Technologies.pdf choice: "Z-score seems to be the way to go because of cheap
+on-device compute." We flag a transaction as anomalous when its amount is a
+statistical outlier *within its own spend category* (a Rs.3,000 restaurant bill
+is odd; a Rs.3,000 rent payment is not), using the robust median/MAD variant so
+a single huge spend does not inflate the threshold.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+import config
+
+
+@dataclass
+class AnomalyFlag:
+    index: int
+    category: str
+    amount: float
+    z: float
+    reason: str
+
+
+def _robust_z(values: np.ndarray) -> np.ndarray:
+    """Median/MAD-based z-score (resistant to the very outliers we hunt)."""
+    med = np.median(values)
+    mad = np.median(np.abs(values - med))
+    if mad < 1e-9:
+        std = values.std()
+        if std < 1e-9:
+            return np.zeros_like(values)
+        return (values - values.mean()) / std
+    return 0.6745 * (values - med) / mad
+
+
+def detect(transactions: list[dict],
+           z_threshold: float = config.ANOMALY_Z_THRESHOLD) -> list[AnomalyFlag]:
+    """Return anomaly flags for a device's debit transactions.
+
+    `transactions` items need keys: amount, category, is_credit.
+    """
+    flags: list[AnomalyFlag] = []
+    debits = [(i, t) for i, t in enumerate(transactions) if not t.get("is_credit")]
+
+    by_cat: dict[str, list[tuple[int, dict]]] = {}
+    for i, t in debits:
+        by_cat.setdefault(t["category"], []).append((i, t))
+
+    for cat, rows in by_cat.items():
+        if len(rows) < 4:
+            continue
+        amounts = np.array([t["amount"] for _, t in rows])
+        z = _robust_z(amounts)
+        for (idx, t), zi in zip(rows, z):
+            if abs(zi) >= z_threshold:
+                flags.append(
+                    AnomalyFlag(
+                        index=idx, category=cat, amount=t["amount"], z=float(zi),
+                        reason=f"{t['amount']:.0f} is {zi:+.1f}σ vs typical {cat} spend",
+                    )
+                )
+    return flags
+
+
+def anomaly_scores(transactions: list[dict]) -> np.ndarray:
+    """Continuous |robust-z| score per transaction (for AUC evaluation)."""
+    scores = np.zeros(len(transactions))
+    by_cat: dict[str, list[int]] = {}
+    for i, t in enumerate(transactions):
+        if t.get("is_credit"):
+            continue
+        by_cat.setdefault(t["category"], []).append(i)
+    for cat, idxs in by_cat.items():
+        if len(idxs) < 4:
+            continue
+        amounts = np.array([transactions[i]["amount"] for i in idxs])
+        z = np.abs(_robust_z(amounts))
+        for i, zi in zip(idxs, z):
+            scores[i] = zi
+    return scores

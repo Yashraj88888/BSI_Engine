@@ -1,0 +1,422 @@
+{
+  "generated_at": "2026-07-16T20:11:32",
+  "fleet": {
+    "devices": 2,
+    "total_spend": 435752.98,
+    "total_income": 507771.29,
+    "net_savings": 72018.31,
+    "anomalies_flagged": 13,
+    "recurring_monthly_commit": 40096.93,
+    "forecast_next_30d": 334669.49
+  },
+  "category_breakdown": [
+    {
+      "category": "Food",
+      "amount": 24741.16
+    },
+    {
+      "category": "Groceries",
+      "amount": 58612.28
+    },
+    {
+      "category": "Transport",
+      "amount": 13344.88
+    },
+    {
+      "category": "Shopping",
+      "amount": 89459.92
+    },
+    {
+      "category": "Utilities",
+      "amount": 7132.19
+    },
+    {
+      "category": "Entertainment",
+      "amount": 12652.38
+    },
+    {
+      "category": "Health",
+      "amount": 28532.75
+    },
+    {
+      "category": "Rent",
+      "amount": 176638.43
+    },
+    {
+      "category": "Transfer",
+      "amount": 12126.87
+    },
+    {
+      "category": "Misc",
+      "amount": 12512.12
+    }
+  ],
+  "time_of_day": [
+    {
+      "hour": 0,
+      "amount": 0.0
+    },
+    {
+      "hour": 1,
+      "amount": 0.0
+    },
+    {
+      "hour": 2,
+      "amount": 0.0
+    },
+    {
+      "hour": 3,
+      "amount": 0.0
+    },
+    {
+      "hour": 4,
+      "amount": 0.0
+    },
+    {
+      "hour": 5,
+      "amount": 0.0
+    },
+    {
+      "hour": 6,
+      "amount": 0.0
+    },
+    {
+      "hour": 7,
+      "amount": 0.0
+    },
+    {
+      "hour": 8,
+      "amount": 21304.69
+    },
+    {
+      "hour": 9,
+      "amount": 10000.51
+    },
+    {
+      "hour": 10,
+      "amount": 21877.3
+    },
+    {
+      "hour": 11,
+      "amount": 32034.53
+    },
+    {
+      "hour": 12,
+      "amount": 11302.02
+    },
+    {
+      "hour": 13,
+      "amount": 53221.5
+    },
+    {
+      "hour": 14,
+      "amount": 66458.48
+    },
+    {
+      "hour": 15,
+      "amount": 19104.08
+    },
+    {
+      "hour": 16,
+      "amount": 10058.73
+    },
+    {
+      "hour": 17,
+      "amount": 7796.99
+    },
+    {
+      "hour": 18,
+      "amount": 26144.65
+    },
+    {
+      "hour": 19,
+      "amount": 26652.78
+    },
+    {
+      "hour": 20,
+      "amount": 50974.79
+    },
+    {
+      "hour": 21,
+      "amount": 60704.73
+    },
+    {
+      "hour": 22,
+      "amount": 16298.0
+    },
+    {
+      "hour": 23,
+      "amount": 1819.2
+    }
+  ],
+  "day_of_week": [
+    {
+      "day": "Mon",
+      "amount": 53711.96
+    },
+    {
+      "day": "Tue",
+      "amount": 67159.79
+    },
+    {
+      "day": "Wed",
+      "amount": 57547.2
+    },
+    {
+      "day": "Thu",
+      "amount": 74486.07
+    },
+    {
+      "day": "Fri",
+      "amount": 49240.42
+    },
+    {
+      "day": "Sat",
+      "amount": 61835.14
+    },
+    {
+      "day": "Sun",
+      "amount": 71772.4
+    }
+  ],
+  "regions": [
+    {
+      "region": "Hyderabad",
+      "devices": 1,
+      "spend": 218512.29,
+      "income": 252300.06,
+      "top_category": "Rent",
+      "avg_spend_per_device": 218512.29
+    },
+    {
+      "region": "Chennai",
+      "devices": 1,
+      "spend": 217240.69,
+      "income": 255471.23,
+      "top_category": "Rent",
+      "avg_spend_per_device": 217240.69
+    }
+  ],
+  "group_split": {
+    "participants": 9,
+    "split_events": 7,
+    "total_volume": 12126.87,
+    "reciprocity": 0.0,
+    "avg_settlement_days": 0.0,
+    "top_settlers": [
+      {
+        "device": "phone-A",
+        "settled_amount": 6993.87
+      },
+      {
+        "device": "phone-B",
+        "settled_amount": 5133.0
+      }
+    ],
+    "unsettled_ratio": 1.0
+  },
+  "federated": {
+    "rounds": [
+      {
+        "round": 1,
+        "participants": 2,
+        "accuracy": 0.5455,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 2,
+        "participants": 2,
+        "accuracy": 0.6545,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 3,
+        "participants": 2,
+        "accuracy": 0.7091,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Chennai": 1,
+          "Hyderabad": 1
+        }
+      },
+      {
+        "round": 4,
+        "participants": 2,
+        "accuracy": 0.7636,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 5,
+        "participants": 2,
+        "accuracy": 0.7818,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 6,
+        "participants": 2,
+        "accuracy": 0.8,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 7,
+        "participants": 2,
+        "accuracy": 0.8,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 8,
+        "participants": 2,
+        "accuracy": 0.8182,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 9,
+        "participants": 2,
+        "accuracy": 0.8182,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Chennai": 1,
+          "Hyderabad": 1
+        }
+      },
+      {
+        "round": 10,
+        "participants": 2,
+        "accuracy": 0.8182,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 11,
+        "participants": 2,
+        "accuracy": 0.8182,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 12,
+        "participants": 2,
+        "accuracy": 0.8,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 13,
+        "participants": 2,
+        "accuracy": 0.8182,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 14,
+        "participants": 2,
+        "accuracy": 0.8182,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      },
+      {
+        "round": 15,
+        "participants": 2,
+        "accuracy": 0.8364,
+        "epsilon": 0.0,
+        "gate_passed": false,
+        "regions": {
+          "Hyderabad": 1,
+          "Chennai": 1
+        }
+      }
+    ],
+    "final_accuracy": 0.8364,
+    "accuracy_target": 0.88,
+    "cumulative_epsilon": 0.0,
+    "delta": 1e-05,
+    "secure_aggregation": true,
+    "noise_multiplier": 0.0
+  },
+  "federated_exchange": {
+    "round": 15,
+    "participants": [
+      {
+        "device": "phone-B",
+        "region": "Hyderabad",
+        "local_examples": 172,
+        "params_sent": 1584,
+        "weight_delta_l2": 0.9243,
+        "bias_delta_l2": 0.3428,
+        "update_l2": 0.9858
+      },
+      {
+        "device": "phone-A",
+        "region": "Chennai",
+        "local_examples": 148,
+        "params_sent": 1584,
+        "weight_delta_l2": 0.8949,
+        "bias_delta_l2": 0.327,
+        "update_l2": 0.9528
+      }
+    ]
+  },
+  "distillation": {
+    "student_teacher_agreement": 0.9207,
+    "inference_ms": 0.014,
+    "latency_budget_ms": 500,
+    "meets_latency": true
+  }
+}
