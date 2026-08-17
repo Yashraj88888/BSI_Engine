@@ -110,14 +110,15 @@ class CloudDB:
             raise ValueError("model_package must be an object")
         if not isinstance(mp.get("model_version"), str) or not mp["model_version"]:
             raise ValueError("model_package.model_version must be a non-empty string")
-        if type(mp.get("round_completed")) is not int or mp["round_completed"] <= 0:
-            raise ValueError("model_package.round_completed must be a positive integer")
+        if type(mp.get("round_completed")) is not int or mp["round_completed"] < 0:
+            raise ValueError("model_package.round_completed must be a "
+                             "non-negative integer (0 when no valid rounds)")
 
         fleet = payload["fleet"]
         if not isinstance(fleet, dict):
             raise ValueError("fleet must be an object")
-        if type(fleet.get("devices")) is not int or fleet["devices"] <= 0:
-            raise ValueError("fleet.devices must be a positive integer")
+        if type(fleet.get("devices")) is not int or fleet["devices"] < 0:
+            raise ValueError("fleet.devices must be a non-negative integer")
 
         if not isinstance(payload["category_breakdown"], list):
             raise ValueError("category_breakdown must be a list")
@@ -131,8 +132,12 @@ class CloudDB:
         fed = payload["federated"]
         if not isinstance(fed, dict):
             raise ValueError("federated must be an object")
-        if not isinstance(fed.get("rounds"), list) or len(fed["rounds"]) < 1:
-            raise ValueError("federated.rounds must be a list of at least 1 element")
+        rounds = fed.get("rounds")
+        if not isinstance(rounds, list):
+            raise ValueError("federated.rounds must be a list")
+        if len(rounds) == 0 and mp["round_completed"] != 0:
+            raise ValueError("federated.rounds must contain at least 1 element "
+                             "(or round_completed must be 0 for the no-rounds edge case)")
 
     # ------------------------------------------------------------------ save #
     def save_snapshot(self, payload: dict) -> int:
@@ -142,6 +147,7 @@ class CloudDB:
         fed = payload["federated"]
 
         blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+        last_round = fed["rounds"][-1] if fed["rounds"] else {}
         cur = self._conn.execute(
             "INSERT INTO snapshots (session_id, schema_version, model_version, "
             "generated_at, round_completed, final_accuracy, cumulative_epsilon, "
@@ -150,7 +156,7 @@ class CloudDB:
              payload["model_version"], payload["generated_at"],
              mp["round_completed"], mp["accuracy"],
              fed["cumulative_epsilon"],
-             int(bool(fed["rounds"][-1].get("gate_passed"))),
+             int(bool(last_round.get("gate_passed"))),
              blob),
         )
         snap_id = cur.lastrowid

@@ -69,6 +69,7 @@ SERVER_LR = 2.0                # server-side FedAvg step size (FedOpt-style)
 DP_CLIP_NORM = 2.0             # L2 clip on each client delta (step 4)
 DP_NOISE_MULTIPLIER = 1.2      # sigma relative to clip norm (step 7)
 DP_DELTA = 1e-5               # target delta for (eps, delta)
+DP_EPSILON_BUDGET = 6.0        # cumulative-epsilon budget cap (budget_exhausted)
 
 # Secure aggregation (SecAgg+ pairwise masking, step 6).
 SECURE_AGG_ENABLED = True
