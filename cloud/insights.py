@@ -99,7 +99,19 @@ def build_insights(summaries: list, fl_history: list, graph_features: dict,
     }
 
     return {
+        "schema_version": "1.0",
         "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "model_package": {
+            "model_version": config.MODEL_VERSION,
+            "round_completed": fl_history[-1].round if fl_history else 0,
+            "accuracy": round(final_acc, 4),
+            "student_teacher_agreement": round(distill_report.agreement, 4),
+            "inference_ms": round(distill_report.inference_ms, 3),
+            "latency_budget_ms": config.GATE_MAX_LATENCY_MS,
+            "meets_latency_budget":
+                distill_report.inference_ms <= config.GATE_MAX_LATENCY_MS,
+            "distillation_temperature": distill_report.temperature,
+        },
         "fleet": {
             "devices": len(summaries),
             "total_spend": round(total_spend, 2),
@@ -118,7 +130,7 @@ def build_insights(summaries: list, fl_history: list, graph_features: dict,
         "day_of_week": [{"day": dow_labels[i], "amount": round(dow_hist[i], 2)}
                         for i in range(7)],
         "regions": region_rows,
-        "group_split": graph_features,
+        "graph_metrics": graph_features,
         "federated": {
             "rounds": fl_rows,
             "final_accuracy": round(final_acc, 4),
@@ -129,10 +141,4 @@ def build_insights(summaries: list, fl_history: list, graph_features: dict,
             "noise_multiplier": config.DP_NOISE_MULTIPLIER,
         },
         "federated_exchange": federated_exchange,
-        "distillation": {
-            "student_teacher_agreement": round(distill_report.agreement, 4),
-            "inference_ms": round(distill_report.inference_ms, 3),
-            "latency_budget_ms": config.GATE_MAX_LATENCY_MS,
-            "meets_latency": distill_report.inference_ms <= config.GATE_MAX_LATENCY_MS,
-        },
     }

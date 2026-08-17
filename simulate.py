@@ -95,7 +95,7 @@ def run(n_devices: int | None = None, rounds: int = config.FL_ROUNDS) -> dict:
 def _print_summary(p: dict) -> None:
     f = p["fleet"]
     fed = p["federated"]
-    dist = p["distillation"]
+    dist = p["model_package"]
     print("\n" + "=" * 60)
     print("  BSI PIPELINE COMPLETE")
     print("=" * 60)
@@ -110,9 +110,9 @@ def _print_summary(p: dict) -> None:
           f"@ delta={fed['delta']}")
     print(f"  Student latency        : {dist['inference_ms']} ms "
           f"(budget {dist['latency_budget_ms']} ms) "
-          f"-> {'OK' if dist['meets_latency'] else 'OVER'}")
-    print(f"  Group-split volume     : Rs {p['group_split']['total_volume']:,.0f} "
-          f"across {p['group_split']['split_events']} events")
+          f"-> {'OK' if dist['meets_latency_budget'] else 'OVER'}")
+    print(f"  Group-split volume     : Rs {p['graph_metrics']['total_volume']:,.0f} "
+          f"across {p['graph_metrics']['split_events']} events")
     print(f"\n  Dashboard data written : {config.DASHBOARD_DATA_PATH}")
     print("  Launch dashboard       : py -m dashboard.app")
     print("=" * 60)

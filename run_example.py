@@ -138,8 +138,8 @@ def main() -> None:
     _rule("STEP 3 · CLOUD PIPELINE — graph + distillation + insights")
     summaries = [devices[d].cloud_summary() for d in devices]
     payload = process_fleet(summaries, server)
-    gs = payload["group_split"]
-    dist = payload["distillation"]
+    gs = payload["graph_metrics"]
+    dist = payload["model_package"]
     print(f"  Relational graph : {gs['split_events']} group-split events, "
           f"Rs {gs['total_volume']:,.0f} volume, "
           f"reciprocity {gs['reciprocity']*100:.0f}%")

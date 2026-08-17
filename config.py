@@ -49,6 +49,11 @@ CHANNELS = ["UPI", "CARD", "NETBANKING", "WALLET", "CASH"]
 VENDOR_HASH_DIM = 128
 
 # --------------------------------------------------------------------------- #
+# Contract / model versioning (locked interfaces, see contracts/)
+# --------------------------------------------------------------------------- #
+MODEL_VERSION = "v1.0.0"         # human-readable model tag (manual bump)
+
+# --------------------------------------------------------------------------- #
 # Federated learning round (Pipeline.pdf, 11-step round)
 # --------------------------------------------------------------------------- #
 FL_ROUNDS = 18                 # global training rounds

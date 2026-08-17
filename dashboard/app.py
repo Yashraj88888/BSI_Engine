@@ -41,12 +41,26 @@ def index():
     return render_template("index.html")
 
 
-@app.route("/api/insights")
-def api_insights():
+def _serve_payload():
     payload = _load_payload()
     if not payload:
         return jsonify({"error": "No insights yet. Run `py simulate.py` first."}), 404
     return jsonify(payload)
+
+
+@app.route("/api/insights")
+def api_insights():
+    return _serve_payload()
+
+
+@app.route("/api/v1/insights")
+def api_insights_v1():
+    return _serve_payload()
+
+
+@app.route("/api/v1/health")
+def api_health():
+    return jsonify({"status": "ok"})
 
 
 def main():

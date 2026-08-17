@@ -161,7 +161,8 @@ fetch('/api/insights').then(r=>{
 function render(d){
   document.getElementById('content').style.display='block';
   document.getElementById('generated').textContent = 'Generated ' + (d.generated_at||'');
-  const f=d.fleet, fed=d.federated, dist=d.distillation, gs=d.group_split;
+  const f=d.fleet, fed=d.federated, dist=d.model_package||d.distillation,
+        gs=d.graph_metrics||d.group_split;
 
   document.getElementById('secagg').className = 'badge ' + (fed.secure_aggregation?'ok':'no');
   document.getElementById('dpbadge').textContent =
