@@ -197,6 +197,12 @@ def test_output_is_deterministic():
             del p["generated_at"]
             del p["model_package"]["inference_ms"]
             del p["model_package"]["meets_latency_budget"]
+            # Model package: created_at is a timestamp; inference_ms /
+            # meets_latency_budget are wall-clock. Weights are compared.
+            mpd = p["model_package_data"]
+            del mpd["created_at"]
+            del mpd["metrics"]["inference_ms"]
+            del mpd["metrics"]["meets_latency_budget"]
 
         assert a == b, "same inputs must produce identical payloads"
 

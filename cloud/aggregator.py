@@ -19,7 +19,7 @@ from types import SimpleNamespace
 import config
 from cloud import graph, insights
 from cloud.db import CloudDB
-from cloud.distill import distill
+from cloud.distill import distill, package_to_dict
 
 # Fields a CloudSummary must carry for the aggregation loop (edge/device.py).
 _SUMMARY_FIELDS = (
@@ -163,8 +163,13 @@ def process_fleet(summaries: list, fl_server) -> dict:
     g = graph.build_graph(split_events)
     graph_features = graph.repayment_features(g)
 
-    # 2. Knowledge distillation: global teacher -> mobile student.
-    _student, distill_report = distill(fl_server.global_model)
+    # 2. Knowledge distillation: global teacher -> mobile student. The teacher
+    #    is the last valid round's global model; creation_round is 0 when no
+    #    valid rounds exist.
+    creation_round = valid_rounds[-1].round if valid_rounds else 0
+    _student, distill_report, model_pkg = distill(
+        fl_server.global_model, creation_round=creation_round
+    )
 
     # 3. Assemble insights (valid rounds only — corrupt rounds never reach
     #    the dashboard or the DB).
@@ -174,6 +179,9 @@ def process_fleet(summaries: list, fl_server) -> dict:
     payload["session_id"] = session_id
     payload["model_version"] = config.MODEL_VERSION
     payload["round_metrics"] = round_metrics
+    # Full distilled model package (weights included) — stored in the DB for a
+    # future model-download endpoint; not required by the DB schema validator.
+    payload["model_package_data"] = package_to_dict(model_pkg)
 
     # 4. Persist to cloud DB (validated — a bad snapshot raises, loudly).
     db = CloudDB(config.CLOUD_DB_PATH)
@@ -185,8 +193,13 @@ def process_fleet(summaries: list, fl_server) -> dict:
 
     # 5. Also drop a JSON the dashboard can read without a DB round-trip.
     #    sort_keys=True keeps the file byte-deterministic for the same input.
+    #    The full weight matrix (~6 KB) is deliberately excluded from the
+    #    dashboard file — it stays in the DB snapshot / ModelPackage object
+    #    for a future model-download endpoint.
+    dashboard_payload = {k: v for k, v in payload.items()
+                         if k != "model_package_data"}
     with open(config.DASHBOARD_DATA_PATH, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, indent=2, sort_keys=True)
+        json.dump(dashboard_payload, fh, indent=2, sort_keys=True)
 
     return payload
 

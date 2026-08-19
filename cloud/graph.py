@@ -36,6 +36,60 @@ def _parse_ts(ts) -> datetime | None:
         return None
 
 
+def _detect_groups(g: nx.MultiDiGraph) -> list[set[str]]:
+    """Weakly-connected components with 3+ nodes — the 'group splits'.
+
+    Direction is ignored (drop A->B / B->A), so a dinner party where A paid B
+    and C, and B later paid D, is one group even though A and D never directly
+    transacted. 2-node components are ordinary pairwise payments — the
+    reciprocity metric already covers those — so only 3+ node components
+    qualify as groups.
+    """
+    return [comp for comp in nx.weakly_connected_components(g) if len(comp) >= 3]
+
+
+def _group_split_metrics(g: nx.MultiDiGraph,
+                         groups: list[set[str]]) -> dict:
+    """Population-level group metrics. Fleet-wide aggregates only — never any
+    per-group member list, transaction list or amount total (privacy boundary:
+    only counts and ratios cross this function's return)."""
+    if not groups:
+        return {
+            "n_groups": 0,
+            "avg_group_size": 0.0,
+            "largest_group_size": 0,
+            "multi_payer_ratio": 0.0,
+            "intra_group_reciprocity": 0.0,
+        }
+
+    sizes = [len(c) for c in groups]
+
+    # multi_payer: more than one node in the group paid into it (outgoing edge
+    # to another member). intra_group_reciprocity: mean over groups of the
+    # pairwise reciprocity rate restricted to that group's members.
+    multi_payer = 0
+    group_reciprocities: list[float] = []
+    for comp in groups:
+        nodes = set(comp)
+        edges_inside = [(u, v) for u, v in g.edges() if u in nodes and v in nodes]
+        payers = {u for u, _v in edges_inside}
+        if len(payers) > 1:
+            multi_payer += 1
+
+        pairs = set(edges_inside)
+        settled = sum(1 for (u, v) in pairs if (v, u) in pairs)
+        group_reciprocities.append(settled / len(pairs) if pairs else 0.0)
+
+    return {
+        "n_groups": len(groups),
+        "avg_group_size": round(sum(sizes) / len(sizes), 1),
+        "largest_group_size": max(sizes),
+        "multi_payer_ratio": round(multi_payer / len(groups), 3),
+        "intra_group_reciprocity": round(
+            sum(group_reciprocities) / len(group_reciprocities), 3),
+    }
+
+
 def repayment_features(g: nx.MultiDiGraph) -> dict:
     """Population-level repayment/settlement metrics (aggregate, non-identifying
     at the individual level in the dashboard)."""
@@ -44,6 +98,7 @@ def repayment_features(g: nx.MultiDiGraph) -> dict:
             "participants": 0, "split_events": 0, "total_volume": 0.0,
             "reciprocity": 0.0, "avg_settlement_days": 0.0,
             "top_settlers": [], "unsettled_ratio": 0.0,
+            "group_split": _group_split_metrics(g, []),
         }
 
     total_volume = sum(d["amount"] for *_e, d in g.edges(data=True))
@@ -85,4 +140,5 @@ def repayment_features(g: nx.MultiDiGraph) -> dict:
         "top_settlers": [{"device": k, "settled_amount": round(v, 2)}
                          for k, v in top],
         "unsettled_ratio": round(unsettled / n_pairs, 3) if n_pairs else 0.0,
+        "group_split": _group_split_metrics(g, _detect_groups(g)),
     }
