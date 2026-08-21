@@ -154,10 +154,12 @@ def _validate_package(pkg: ModelPackage) -> None:
 
 def _feature_pool(n: int, seed: int = 0) -> np.ndarray:
     """Synthetic, label-free feature vectors spanning the input space."""
+    dense = 10
+    assert FEATURE_DIM >= dense + config.VENDOR_HASH_DIM + len(config.CHANNELS), \
+        "FEATURE_DIM too small for categorical embeddings"
     rng = np.random.default_rng(seed)
     X = rng.normal(0, 1, size=(n, FEATURE_DIM))
     # Match the sparse one-hot structure of real features (vendor + channel).
-    dense = 10
     X[:, dense:] = 0.0
     for i in range(n):
         X[i, dense + rng.integers(0, config.VENDOR_HASH_DIM)] = 1.0
@@ -167,6 +169,7 @@ def _feature_pool(n: int, seed: int = 0) -> np.ndarray:
 
 
 def distill(teacher: SoftmaxClassifier, *, creation_round: int = 0,
+            source_model_version: str = config.MODEL_VERSION,
             temperature: float = 3.0, pool_size: int = 4000,
             epochs: int = 40, lr: float = 0.5,
             seed: int = 0) -> tuple[SoftmaxClassifier, DistillReport, ModelPackage]:
@@ -205,7 +208,7 @@ def distill(teacher: SoftmaxClassifier, *, creation_round: int = 0,
     pkg = ModelPackage(
         schema_version=SCHEMA_VERSION,
         model_version=config.MODEL_VERSION,
-        source_model_version=config.MODEL_VERSION,
+        source_model_version=source_model_version,
         created_at=datetime.now().isoformat(timespec="seconds"),
         creation_round=creation_round,
         n_features=student.n_features,

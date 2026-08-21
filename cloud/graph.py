@@ -10,6 +10,7 @@ Only user-uploaded split events feed this path — consistent with Pipeline.pdf:
 """
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime
 
 import networkx as nx
@@ -137,7 +138,7 @@ def repayment_features(g: nx.MultiDiGraph) -> dict:
         "total_volume": round(total_volume, 2),
         "reciprocity": round(reciprocity, 3),
         "avg_settlement_days": round(avg_delay, 1),
-        "top_settlers": [{"device": k, "settled_amount": round(v, 2)}
+        "top_settlers": [{"device": hashlib.sha256(k.encode()).hexdigest()[:8], "settled_amount": round(v, 2)}
                          for k, v in top],
         "unsettled_ratio": round(unsettled / n_pairs, 3) if n_pairs else 0.0,
         "group_split": _group_split_metrics(g, _detect_groups(g)),

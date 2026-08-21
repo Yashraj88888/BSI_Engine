@@ -38,7 +38,7 @@ REQUIRED_KEYS = (
 _SNAPSHOTS_DDL = """
 CREATE TABLE IF NOT EXISTS snapshots (
     id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id         TEXT NOT NULL,
+    session_id         TEXT NOT NULL UNIQUE,
     schema_version     TEXT NOT NULL DEFAULT '1.0',
     model_version      TEXT NOT NULL,
     generated_at       TEXT NOT NULL,
@@ -91,8 +91,37 @@ class CloudDB:
         cols = {row["name"] for row in self._conn.execute(
             "PRAGMA table_info(snapshots)")}
         if "session_id" not in cols:
+            # Phase-1 DB: no session_id at all — full rebuild.
             self._conn.execute("DROP TABLE snapshots")
             self._conn.executescript(_SNAPSHOTS_DDL)
+        else:
+            # Phase-2 DB: session_id exists but may lack the UNIQUE index.
+            # PRAGMA index_list only shows named indexes and implicit rowid
+            # indexes. SQLite never creates an implicit unique index for a
+            # column defined as UNIQUE in a pre-existing table, so we check
+            # for its presence and rebuild if missing.
+            unique_indexes = [
+                row["name"] for row in self._conn.execute(
+                    "PRAGMA index_list(snapshots)")
+                if row["unique"]
+            ]
+            # An implicit unique constraint is stored as a named index whose
+            # origin column list covers only session_id.
+            has_unique_session = any(
+                self._conn.execute(
+                    "PRAGMA index_info(?)", (idx,)
+                ).fetchone()["name"] == "session_id"
+                for idx in unique_indexes
+            )
+            if not has_unique_session:
+                # Rebuild: rename → recreate → copy → drop old.
+                self._conn.execute(
+                    "ALTER TABLE snapshots RENAME TO snapshots_old")
+                self._conn.executescript(_SNAPSHOTS_DDL)
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO snapshots "
+                    "SELECT * FROM snapshots_old")
+                self._conn.execute("DROP TABLE snapshots_old")
         self._conn.commit()
 
     # ------------------------------------------------------------ validation #
@@ -203,7 +232,10 @@ class CloudDB:
     def list_model_versions(self) -> list[dict]:
         """Full model-version ledger, newest first."""
         rows = self._conn.execute(
-            "SELECT * FROM model_versions ORDER BY id DESC"
+            "SELECT id, model_version, registered_at, round_completed, "
+            "accuracy, epsilon, student_teacher_agreement, inference_ms, "
+            "meets_latency, snapshot_id "
+            "FROM model_versions ORDER BY id DESC"
         ).fetchall()
         return [dict(r) for r in rows]
 

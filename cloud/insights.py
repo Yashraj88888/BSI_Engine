@@ -201,7 +201,6 @@ def build_insights(summaries: list, fl_history: list, graph_features: dict,
             "delta": config.DP_DELTA,
             "secure_aggregation": config.SECURE_AGG_ENABLED,
             "noise_multiplier": config.DP_NOISE_MULTIPLIER,
-            "round_metrics": round_metrics,
         },
         "federated_exchange": federated_exchange,
     }

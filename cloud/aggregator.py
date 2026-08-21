@@ -40,8 +40,9 @@ def _validate_fl_input(summaries: list, fl_server) -> None:
         raise ValueError("summaries must be a non-empty list of CloudSummary objects")
     for i, s in enumerate(summaries):
         for field in _SUMMARY_FIELDS:
-            if getattr(s, field, None) is None:
-                raise ValueError(f"summary[{i}] missing required field {field!r}")
+            val = getattr(s, field, None)
+            if val is None or (field == "device_id" and not val):
+                raise ValueError(f"summary[{i}] missing or invalid required field {field!r}")
         hh = getattr(s, "hour_histogram", None)
         if not isinstance(hh, list) or len(hh) != 24:
             raise ValueError(f"summary[{i}].hour_histogram must be a list of "
@@ -185,10 +186,12 @@ def process_fleet(summaries: list, fl_server) -> dict:
 
     # 4. Persist to cloud DB (validated — a bad snapshot raises, loudly).
     db = CloudDB(config.CLOUD_DB_PATH)
-    snap_id = db.save_snapshot(payload)
-    if split_events:
-        db.save_split_events(split_events)
-    db.close()
+    try:
+        snap_id = db.save_snapshot(payload)
+        if split_events:
+            db.save_split_events(split_events)
+    finally:
+        db.close()
     print(f"   snapshot #{snap_id} saved (session {session_id})")
 
     # 5. Also drop a JSON the dashboard can read without a DB round-trip.
