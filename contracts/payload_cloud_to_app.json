@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-08-17T12:05:00",
+  "model_package": {
+    "model_version": "v1.0.0",
+    "round_completed": 18,
+    "accuracy": 0.9012,
+    "student_teacher_agreement": 0.951,
+    "inference_ms": 0.42,
+    "latency_budget_ms": 500,
+    "meets_latency_budget": true,
+    "distillation_temperature": 3.0
+  },
+  "fleet": {
+    "devices": 100,
+    "total_spend": 1843250.0,
+    "total_income": 2200000.0,
+    "net_savings": 356750.0,
+    "anomalies_flagged": 312,
+    "recurring_monthly_commit": 850000.0,
+    "forecast_next_30d": 1910000.0
+  },
+  "category_breakdown": [
+    {
+      "category": "Food",
+      "amount": 320000.0
+    }
+  ],
+  "time_of_day": [
+    {
+      "hour": 0,
+      "amount": 0.0
+    }
+  ],
+  "day_of_week": [
+    {
+      "day": "Mon",
+      "amount": 210000.0
+    }
+  ],
+  "regions": [
+    {
+      "region": "Chennai",
+      "devices": 18,
+      "spend": 330000.0,
+      "income": 396000.0,
+      "top_category": "Food",
+      "avg_spend_per_device": 18333.33
+    }
+  ],
+  "graph_metrics": {
+    "participants": 42,
+    "split_events": 87,
+    "total_volume": 38200.0,
+    "reciprocity": 0.712,
+    "avg_settlement_days": 2.3,
+    "top_settlers": [
+      {
+        "device": "phone-A",
+        "settled_amount": 4500.0
+      }
+    ],
+    "unsettled_ratio": 0.288
+  },
+  "federated": {
+    "rounds": [
+      {
+        "round": 1,
+        "participants": 20,
+        "accuracy": 0.7812,
+        "epsilon": 0.42,
+        "gate_passed": false,
+        "regions": [
+          "Chennai",
+          "Mumbai"
+        ]
+      }
+    ],
+    "final_accuracy": 0.9012,
+    "accuracy_target": 0.88,
+    "cumulative_epsilon": 5.98,
+    "delta": 1e-05,
+    "secure_aggregation": true,
+    "noise_multiplier": 1.2
+  },
+  "federated_exchange": {
+    "round": 18,
+    "participants": [
+      {
+        "device": "phone-A",
+        "region": "Chennai",
+        "local_examples": 187,
+        "params_sent": 1584,
+        "weight_delta_l2": 0.4123,
+        "bias_delta_l2": 0.0876,
+        "update_l2": 0.4215
+      }
+    ]
+  }
+}
