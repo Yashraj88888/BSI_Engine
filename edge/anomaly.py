@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.stats import rankdata
 
 import config
 
@@ -81,3 +82,24 @@ def anomaly_scores(transactions: list[dict]) -> np.ndarray:
         for i, zi in zip(idxs, z):
             scores[i] = zi
     return scores
+
+
+def local_auc(scores: np.ndarray, labels: np.ndarray) -> float | None:
+    """On-device AUC of the anomaly score against ground-truth labels (1 =
+    genuinely anomalous, 0 = normal), via the rank-sum (Mann-Whitney U)
+    identity — no sklearn dependency, exact for ties via averaged ranks.
+
+    Returns None when the device has no examples of one of the two classes
+    (AUC is undefined). Only this single scalar is ever aggregated centrally —
+    the per-transaction scores/labels behind it never leave the device.
+    """
+    labels = np.asarray(labels)
+    pos = int((labels == 1).sum())
+    neg = int((labels == 0).sum())
+    if pos == 0 or neg == 0:
+        return None
+    ranks = rankdata(scores)
+    r_pos = ranks[labels == 1].sum()
+    auc = (r_pos - pos * (pos + 1) / 2.0) / (pos * neg)
+    return float(auc)
+

@@ -8,7 +8,7 @@ snapshot to the cloud DB.
 from __future__ import annotations
 
 import config
-from cloud import graph, insights
+from cloud import graph, insights, statistics
 from cloud.db import CloudDB
 from cloud.distill import distill
 
@@ -31,19 +31,24 @@ def process_fleet(summaries: list, fl_server) -> dict:
     # 2. Knowledge distillation: global teacher -> mobile student.
     _student, distill_report = distill(fl_server.global_model)
 
-    # 3. Assemble insights.
+    # 3. Behavioural statistics: amount/vendor/timing/frequency/category
+    #    analysis, cohorts, correlations, inequality, gates.
+    behavioural_stats = statistics.build_behavioural_statistics(summaries)
+
+    # 4. Assemble insights.
     payload = insights.build_insights(
-        summaries, fl_server.history, graph_features, distill_report
+        summaries, fl_server.history, graph_features, distill_report,
+        behavioural_stats,
     )
 
-    # 4. Persist to cloud DB.
+    # 5. Persist to cloud DB.
     db = CloudDB()
     db.save_snapshot(payload)
     if split_events:
         db.save_split_events(split_events)
     db.close()
 
-    # 5. Also drop a JSON the dashboard can read without a DB round-trip.
+    # 6. Also drop a JSON the dashboard can read without a DB round-trip.
     import json
     with open(config.DASHBOARD_DATA_PATH, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=2)

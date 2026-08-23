@@ -49,29 +49,31 @@ flowchart TB
 
     subgraph FED["🔒 FEDERATED — central model"]
         direction TB
-        CLIENT["client.py\nlocal SGD on-device\nclip Δweights (L2 ≤ clip norm)"] --> SEL["server.py\nstratified client selection"]
+        CLIENT["client.py\nlocal SGD on-device, clip Δ (L2 ≤ clip norm),\nADD this client's noise share HERE\n(DP_MODE=distributed, before transmission)"] --> SEL["server.py\nstratified client selection"]
         SEL --> DISPATCH["dispatch current global\nweights + biases"]
         DISPATCH --> CLIENT
         CLIENT --> MASK["secure_agg.py\nSecAgg+ pairwise masking\n(server never sees one update)"]
-        MASK --> DP["dp.py\ncentral Gaussian noise +\nRényi-DP accountant (ε, δ)"]
-        DP --> FEDAVG["FedAvg global update\n+ evaluation gate\n(accuracy ≥ 88%)"]
+        MASK --> DP["dp.py\nsum of already-noised deltas =\nRényi-DP accountant tracks (ε, δ)"]
+        DP --> FEDAVG["FedAvg global update\n+ federated evaluation gate\n(per-client confusion matrices\nsummed → accuracy/F1 ≥ target)"]
     end
 
     subgraph CLOUD["☁️ CLOUD — deep, Palantir-style analysis"]
         direction TB
         GRAPH["graph.py\ngroup-split relational graph\n(NetworkX) → repayment features"]
         DISTILL["distill.py\nteacher (global model) →\nstudent (mobile-sized) via KD"]
-        INSIGHTS["insights.py\nregion / time / category /\nfleet KPI aggregation"]
+        STATS["statistics.py\nbehavioural stats: category/vendor/\ntiming/frequency/savings, cohorts,\ncorrelation, Gini, regional z-scores"]
+        INSIGHTS["insights.py\nregion / time / category /\nfleet KPI + evaluation-gate aggregation"]
         DB["db.py\ncloud DB snapshot"]
         GRAPH --> INSIGHTS
         DISTILL --> INSIGHTS
+        STATS --> INSIGHTS
         INSIGHTS --> DB
     end
 
     FEDAVG --> DISTILL
     FEDAVG --> INSIGHTS
     DISTILL -. "distilled student model\npushed on next app sync" .-> CAT
-    DB --> DASH["Flask + Chart.js dashboard\n(dashboard/app.py)\naggregated, privacy-safe only"]
+    DB --> DASH["Flask + Chart.js dashboard\n(dashboard/app.py)\n/ · /compare · /analytics\naggregated, privacy-safe only"]
 ```
 
 ### Mapping to the design docs
@@ -93,9 +95,10 @@ flowchart TB
 | **SQLCipher** — storage | SQLite + Fernet (AES) transparent field encryption — [edge/storage.py](edge/storage.py) |
 | **Flower (flwr)** — orchestration | Framework-faithful client/server round emulated in numpy — [federated/](federated/) |
 | **SecAgg+** — secure aggregation | Pairwise seeded masking that cancels on sum — [federated/secure_agg.py](federated/secure_agg.py) |
-| **Central Rényi DP** — privacy | Clip + Gaussian + RDP (moments) accountant → (ε, δ) — [federated/dp.py](federated/dp.py) |
+| **Rényi DP** — privacy | Clip + Gaussian + RDP (moments) accountant → (ε, δ). Noise is drawn **client-side, before transmission**, by default (`DP_MODE="distributed"`): each client adds its own share, scaled by `1/sqrt(n_participants)`, so the securely-aggregated sum carries exactly the same total noise variance a single central draw would — [federated/dp.py](federated/dp.py) |
 | **Neo4j + NetworkX** — group-split | NetworkX relational graph + repayment/settlement features — [cloud/graph.py](cloud/graph.py) |
 | **Teacher-student distillation** | Soft-label KD to a mobile student under latency budget — [cloud/distill.py](cloud/distill.py) |
+| **Population behavioural statistics** | Category/vendor/timing/frequency/savings analysis, Gini inequality, regional z-scores, category correlation, k-means cohort segmentation — [cloud/statistics.py](cloud/statistics.py) |
 
 > **Why numpy instead of the exact libraries?** The target machine runs Python
 > 3.14, which currently has no wheels for `xgboost`, `flwr`, `statsmodels`,
@@ -151,13 +154,26 @@ feature tensors for a few epochs ([client.py](federated/client.py) →
 [model.py](federated/model.py)), then computes the delta between its new
 weights and the global weights it started from. That delta is **L2 clipped**
 ([dp.py](federated/dp.py)'s `clip_delta`) so no single device can dominate or
-leak disproportionate signal, then masked under **SecAgg+**
-([secure_agg.py](federated/secure_agg.py)) so the server only ever sees the
-*sum* of everyone's masked update, never one device's own delta in the clear.
-Central Gaussian noise is added to that sum, an RDP accountant tracks the
-cumulative (ε, δ), and the noisy averaged delta is applied to the global model
-(FedAvg). An evaluation gate (accuracy ≥ 88%) decides whether the round's
-update is accepted.
+leak disproportionate signal. By default (`config.DP_MODE = "distributed"`),
+each client then adds **its own share of Gaussian noise — scaled by
+`1/sqrt(n_participants)` — directly to its clipped delta, before it ever
+leaves the device**; once SecAgg+ sums every participant's already-noised,
+masked update, the aggregate carries exactly the same total noise variance a
+single central draw would (`n` independent `N(0, σ²/n)` draws sum to
+`N(0, σ²)`), but no unmasked, un-noised update is ever transmitted. (A legacy
+`DP_MODE = "central"` — noise added once to the aggregate, server-side — is
+also implemented for comparison.) Either way, masking under **SecAgg+**
+([secure_agg.py](federated/secure_agg.py)) means the server only ever sees the
+*sum* of everyone's masked update, never one device's own delta in the clear,
+and an RDP accountant tracks the cumulative (ε, δ). The noisy averaged delta is
+then applied to the global model (FedAvg). A **federated evaluation gate**
+decides whether the round's update is accepted: every client scores the new
+global model against its own held-out validation split and returns only its
+accuracy and an *n_classes × n_classes* confusion matrix (both aggregates,
+never the validation features); the server sums every client's confusion
+matrix into one fleet-wide matrix and derives accuracy, macro/weighted F1,
+precision and recall from it — accuracy ≥ 88% and the F1 figures are surfaced
+on the dashboard's evaluation-gates panel.
 
 **Stage 5 — Cloud does the deep, Palantir-style analysis.**
 [aggregator.py](cloud/aggregator.py)'s `process_fleet()` is the fan-in point:
@@ -171,11 +187,23 @@ model and round history, and:
     "student" to mimic its soft probability outputs, compressing all of the
     population-level learning back into something a phone can run in well
     under a millisecond;
+  - runs the **behavioural statistics engine** in
+    [statistics.py](cloud/statistics.py): category economics (share of wallet,
+    per-device spread, Gini), a vendor leaderboard with HHI concentration,
+    transaction-amount distribution percentiles, timing patterns (peak
+    hour/weekday, weekend share, salary-day effect), frequency & recurring
+    commitment stats, savings-rate distribution, region-vs-population
+    z-scores, category co-occurrence correlation, and k-means behavioural
+    cohort segmentation — every figure derived from on-device aggregates
+    (`CloudSummary`), never a raw row;
   - assembles the full **region / time-of-day / weekday / category** rollups
-    in [insights.py](cloud/insights.py) — this is the "detailed analysis"
-    layer: cohort-level behavioural patterns (e.g. "this region overspends on
-    weekends", "Food spend spikes at 9pm city-wide") become visible precisely
-    because the cloud has *everyone's* aggregate, not just one user's;
+    plus a consolidated **evaluation-gates** panel (accuracy, macro-F1,
+    anomaly-detector AUC, forecast MAPE, distilled latency — each against its
+    Pipeline.pdf target) in [insights.py](cloud/insights.py) — this is the
+    "detailed analysis" layer: cohort-level behavioural patterns (e.g. "this
+    region overspends on weekends", "Food spend spikes at 9pm city-wide")
+    become visible precisely because the cloud has *everyone's* aggregate, not
+    just one user's;
   - persists a snapshot via [db.py](cloud/db.py) and writes
     `artifacts/dashboard.json`.
 
@@ -183,10 +211,13 @@ model and round history, and:
 The distilled student model is what would ship to the phone on its next app
 sync, replacing the on-device category model with one that has effectively
 learned from the whole fleet without ever seeing anyone else's data. The
-aggregated dashboard ([dashboard/app.py](dashboard/app.py)) is what a
-business/product team would look at — fleet KPIs, category/region/time
-breakdowns, the federated-training curve and the group-split network — always
-aggregated, never one identifiable user's transactions.
+aggregated dashboard ([dashboard/app.py](dashboard/app.py)) ships **three
+pages**: the main KPI dashboard (`/`), a **behavioural analytics** page
+(`/analytics`) surfacing every statistic from `cloud/statistics.py`, and an
+**original-data-vs-dashboard** comparison page (`/compare`) that reconciles
+the aggregated output against ground truth and reports the local-only-vs-
+federated accuracy A/B test — all always aggregated, never one identifiable
+user's transactions.
 
 ### The 11-step federated round, in sequence
 
@@ -203,16 +234,17 @@ sequenceDiagram
     S->>DN: 2. Dispatch global weights + biases
 
     Note over D1,DN: 3. Local training (a few epochs, own data only)
-    Note over D1,DN: 4. Clip delta to bound sensitivity (L2 <= DP_CLIP_NORM)
+    Note over D1,DN: 4. Clip delta to bound sensitivity (L2 <= DP_CLIP_NORM), then\nADD this client's own noise share (DP_MODE=distributed) BEFORE upload
 
-    D1->>S: 5. Upload encrypted/masked delta(W, b)
-    D2->>S: 5. Upload encrypted/masked delta(W, b)
-    DN->>S: 5. Upload encrypted/masked delta(W, b)
+    D1->>S: 5. Upload masked, already-noised delta(W, b)
+    D2->>S: 5. Upload masked, already-noised delta(W, b)
+    DN->>S: 5. Upload masked, already-noised delta(W, b)
 
     Note over S: 6. SecAgg+ secure sum (pairwise masks cancel - no individual update ever visible)
-    Note over S: 7. Central DP: add Gaussian noise to the aggregate, update RDP accountant
+    Note over S: 7. Sum of n independent noise shares = one central draw's variance; update RDP accountant
     Note over S: 8. FedAvg global model update
-    Note over S: 9. Evaluation gate (accuracy / F1 / MAE / AUC / privacy budget)
+    Note over D1,DN: 9. Federated evaluation: each client scores the NEW global model on its\nown held-out split, returns accuracy + a confusion matrix (never features)
+    Note over S: 9. Server sums confusion matrices -> accuracy / macro-F1 / precision / recall gate
     Note over S: 10. Distil global model into mobile student
     S-->>D1: 11. Rollout distilled student on next sync
     S-->>D2: 11. Rollout distilled student on next sync
@@ -233,17 +265,17 @@ sequenceDiagram
 | [anomaly.py](edge/anomaly.py) | Robust **median/MAD Z-score**, computed *within each spend category* (so a ₹3,000 dinner is flagged but a ₹3,000 rent payment is not). Threshold from `config.ANOMALY_Z_THRESHOLD`. |
 | [recurring.py](edge/recurring.py) | Groups debits by vendor, measures the coefficient of variation of the gaps between payments; low-variance, ≥3-occurrence groups are labelled `recurring` (rent, subscriptions, utilities), higher-variance frequent ones are labelled `frequent`. Estimates a monthly run-rate for each. |
 | [forecast.py](edge/forecast.py) | Builds a dense daily-spend series, fits a **damped Holt linear-trend** model (an ARIMA(0,1,1)+drift analogue) plus a weekly seasonal multiplier, forecasts the next 30 days, and back-tests the last 7 days for a reportable MAPE. |
-| [device.py](edge/device.py) | `EdgeDevice` — the per-phone orchestrator. `ingest()`/`ingest_json()` parse + encrypt + store; `local_insights()` runs all four on-device models for the app UI; `training_tensors()` returns the local `(X, y)` used **only** for local FL training; `cloud_summary()` builds the privacy-safe aggregate payload (category totals, hour/weekday histograms, counts, recurring/anomaly/forecast summaries, plus any user-logged group-split events) that is the only thing ever sent toward the cloud. |
+| [device.py](edge/device.py) | `EdgeDevice` — the per-phone orchestrator. `ingest()`/`ingest_json()` parse + encrypt + store; `local_insights()` runs all four on-device models for the app UI; `training_tensors()` returns the local `(X, y)` used **only** for local FL training; `cloud_summary()` builds the privacy-safe aggregate payload — category/vendor/channel totals, hour/weekday/day-of-month histograms, transaction-amount distribution stats, inter-transaction gap, weekend ratio, savings rate, a device-local anomaly-detector AUC, forecast MAPE, plus any user-logged group-split events — that is the only thing ever sent toward the cloud. |
 
 ### `federated/` — the central model's training layer
 
 | File | Operation |
 | --- | --- |
 | [model.py](federated/model.py) | `SoftmaxClassifier` — a linear multinomial logistic-regression model (`W`: features×classes, `b`: classes). Chosen over a tree model specifically because FedAvg needs **differentiable, averageable** parameters. Exposes `get_flat()`/`set_flat()` for FL transport and `train()` for local mini-batch SGD. |
-| [client.py](federated/client.py) | `FLClient` (Flower `NumPyClient` equivalent) — holds one device's local tensors, receives the global flat weight vector, clones+trains a local model, computes `local_weights - global_weights`, clips it (`dp.clip_delta`) and returns `(delta, n_examples)`. |
-| [dp.py](federated/dp.py) | `clip_delta()` (L2-bounds sensitivity), `gaussian_noise()` (central DP noise on the aggregate), and `RDPAccountant` — a from-scratch Rényi-DP moments accountant for the Sampled Gaussian Mechanism (the same analysis Opacus/TF-Privacy use) that converts accumulated rounds into a reportable (ε, δ). |
+| [client.py](federated/client.py) | `FLClient` (Flower `NumPyClient` equivalent) — holds one device's local tensors *and* its own held-out validation split, receives the global flat weight vector, clones+trains a local model, computes `local_weights - global_weights`, clips it (`dp.clip_delta`) and — in the default `DP_MODE="distributed"` — adds its own share of Gaussian noise from a **persistent, never-reseeded** per-client generator before returning `(delta, n_examples)`. Its `evaluate()` scores a dispatched model against its own validation split and returns only accuracy + a confusion matrix. |
+| [dp.py](federated/dp.py) | `clip_delta()` (L2-bounds sensitivity), `local_gaussian_noise()` (each client's `1/sqrt(n_participants)`-scaled noise share, added before transmission — the default), `gaussian_noise()` (legacy central-mode noise on the aggregate), and `RDPAccountant` — a from-scratch Rényi-DP moments accountant for the Sampled Gaussian Mechanism (the same analysis Opacus/TF-Privacy use) that converts accumulated rounds into a reportable (ε, δ) — identical regardless of which DP_MODE generated the noise. |
 | [secure_agg.py](federated/secure_agg.py) | SecAgg+ emulation: every pair of participating clients derives a shared pairwise mask from a seeded PRNG; each client adds `+mask` for higher-id peers and `-mask` for lower-id peers, so summing all masked uploads makes every pairwise mask cancel exactly — the server only ever recovers the true sum, never one client's own delta. |
-| [server.py](federated/server.py) | `FLServer.run_round()` implements steps 1-9 of the round: stratified (region-balanced) client selection, dispatch, collect clipped local deltas, SecAgg+ sum, central DP noise, FedAvg update (`SERVER_LR`-scaled), then the accuracy evaluation gate. `train()` repeats this for `FL_ROUNDS` and keeps a full `RoundReport` history — including, per device, the exact weight-delta/bias-delta L2 norms transmitted that round (surfaced later as the dashboard's *Federated Exchange* panel). |
+| [server.py](federated/server.py) | `FLServer.run_round()` implements steps 1-9 of the round: stratified (region-balanced) client selection, dispatch, collect clipped (and, by default, already client-noised) local deltas, SecAgg+ sum, FedAvg update (`SERVER_LR`-scaled), then **federated evaluation**: every client's confusion matrix (from `evaluate()`) is summed fleet-wide and turned into accuracy/macro-F1/precision/recall — no validation features are ever centralised. `train()` repeats this for `FL_ROUNDS` and keeps a full `RoundReport` history — including, per device, the exact weight-delta/bias-delta L2 norms transmitted that round (surfaced later as the dashboard's *Federated Exchange* panel) — plus a module-level `local_only_baseline()` demo utility that trains each device alone (same compute budget, no federation) against a pooled validation set, purely to quantify what federation adds. |
 
 ### `cloud/` — fleet-level, Palantir-style analysis
 
@@ -251,16 +283,20 @@ sequenceDiagram
 | --- | --- |
 | [graph.py](cloud/graph.py) | Builds a `networkx.MultiDiGraph` from user-uploaded group-split events (payer → peer, amount, timestamp) and computes population-level `repayment_features()`: reciprocity rate, average settlement delay, top settlers, unsettled ratio. Only user-uploaded data feeds this path. |
 | [distill.py](cloud/distill.py) | Knowledge distillation: samples a label-free synthetic feature pool, computes the teacher's (global model's) *soft* temperature-scaled probabilities as targets, trains a fresh, identically-shaped student model to match them, then reports student/teacher top-1 agreement and measured per-transaction inference latency against the `<=200-500ms` budget. |
-| [insights.py](cloud/insights.py) | Merges every device's `CloudSummary` into fleet-wide category totals, hour/weekday histograms, per-region spend/income/top-category/avg-per-device rollups, federated round history (accuracy/ε per round) and the *Federated Exchange* transparency panel (exactly which device sent what-sized update last round). This is the single JSON payload the dashboard renders. |
+| [statistics.py](cloud/statistics.py) | The **behavioural statistics engine**: category economics (share of wallet, per-device mean/std, Gini), a vendor leaderboard (top-by-spend/frequency + HHI concentration), transaction-amount distribution percentiles, timing patterns (peak hour/weekday, weekend share, day-of-month/salary-day effect), frequency & recurring-commitment stats, savings-rate distribution, region-vs-population z-scores, category co-occurrence correlation (Pearson), k-means behavioural cohort segmentation (z-scored discretionary-category shares), spend/income Gini inequality, and the anomaly-AUC / forecast-MAPE evaluation gates. Every input is an on-device aggregate from `CloudSummary` — never a raw row. |
+| [reference.py](cloud/reference.py) | Demo/validation-only utility: builds a ground-truth fleet snapshot directly from the raw, pre-privacy `Transaction` records (bypassing the entire edge/cloud pipeline) so the `/compare` dashboard page can reconcile the aggregated output against the real underlying data — exists only because this prototype simulates the whole fleet in one process. |
+| [insights.py](cloud/insights.py) | Merges every device's `CloudSummary` into fleet-wide category totals, hour/weekday histograms, per-region spend/income/top-category/avg-per-device rollups, federated round history (accuracy/macro-F1/ε per round), the *Federated Exchange* transparency panel, the full `behavioural_statistics` payload, and a consolidated `evaluation_gates` panel (accuracy, macro-F1, anomaly AUC, forecast MAPE, distilled latency — each with its target and PASS/REVIEW verdict). This is the single JSON payload the dashboard renders. |
 | [db.py](cloud/db.py) | Persists dashboard snapshots and group-split events to a small on-disk cloud DB (`artifacts/cloud.db`), and can serve the latest snapshot back if `dashboard.json` isn't present. |
-| [aggregator.py](cloud/aggregator.py) | The fan-in orchestrator: calls `graph` → `distill` → `insights` → `db`, then writes `artifacts/dashboard.json`. This is literally "the powerful model running locally or on cloud" from the brief — it's the one place that ever sees every device's aggregate at once. |
+| [aggregator.py](cloud/aggregator.py) | The fan-in orchestrator: calls `graph` → `distill` → `statistics` → `insights` → `db`, then writes `artifacts/dashboard.json`. This is literally "the powerful model running locally or on cloud" from the brief — it's the one place that ever sees every device's aggregate at once. |
 
 ### `dashboard/` — the insights UI
 
 | File | Operation |
 | --- | --- |
-| [app.py](dashboard/app.py) | Flask app; `GET /api/insights` serves the aggregated JSON payload (from `artifacts/dashboard.json`, falling back to the cloud DB); `GET /` renders the Chart.js template. Never serves per-user raw rows. |
+| [app.py](dashboard/app.py) | Flask app; `GET /api/insights` serves the aggregated JSON payload (from `artifacts/dashboard.json`, falling back to the cloud DB), `GET /api/comparison` serves the original-vs-dashboard reconciliation payload; `GET /` renders the main dashboard, `GET /analytics` the behavioural-statistics page, `GET /compare` the comparison page. Never serves per-user raw rows. Runs on port `config.DASHBOARD_PORT` (default 5050, overridable via `BSI_DASHBOARD_PORT`) — 5000 collides with macOS's AirPlay Receiver. |
 | [templates/index.html](dashboard/templates/index.html) | Chart.js dashboard: fleet KPIs, category/region/time-of-day/weekday charts, federated-training accuracy-vs-ε curve, the Federated Exchange table, group-split network metrics, privacy/governance panel. |
+| [templates/analytics.html](dashboard/templates/analytics.html) | Behavioural analytics page: model evaluation gates, category economics table + share chart, vendor leaderboard + HHI, amount-distribution percentiles, timing patterns, frequency/recurring stats, salary-day chart, savings-rate distribution, regional z-score table, category correlation, spend/income Gini, and k-means behavioural cohorts. |
+| [templates/compare.html](dashboard/templates/compare.html) | Original-data-vs-dashboard reconciliation page: raw ground-truth fleet totals side-by-side with the dashboard's aggregated output (should match to rounding), a region reconciliation table, the local-only-vs-federated accuracy evaluation matrix, and a handful of raw sample transactions (demo-only, clearly labelled as never transmitted in production). |
 
 ### Orchestration entry points
 
@@ -275,7 +311,7 @@ sequenceDiagram
 ## Quick start
 
 ```powershell
-# 1. Install runtime deps
+# 1. Install runtime deps (recommended: inside a venv)
 py -m pip install -r requirements.txt
 
 # 2a. Small, inspectable 2-phone worked example (reads JSON expense files)
@@ -288,8 +324,13 @@ py simulate.py
 
 # 3. Launch the insights dashboard (reads whichever run wrote the snapshot)
 py -m dashboard.app
-#    open http://127.0.0.1:5000
+#    open http://127.0.0.1:5050            (main dashboard)
+#    open http://127.0.0.1:5050/analytics  (behavioural statistics engine)
+#    open http://127.0.0.1:5050/compare    (original data vs. dashboard + eval matrix)
 ```
+
+> Port defaults to **5050**, not 5000 — macOS's AirPlay Receiver permanently
+> occupies 5000. Override with the `BSI_DASHBOARD_PORT` env var.
 
 Both entry points write the aggregated snapshot to `artifacts/dashboard.json`
 (and `artifacts/cloud.db`); the dashboard reads from there.
@@ -339,11 +380,13 @@ output flows through the cloud pipeline to the dashboard.
    and rendered, including a **Federated Exchange** panel that shows exactly the
    weights/biases each phone sent.
 
-> **Privacy note for the 2-phone case:** central DP averages calibrated noise
-> across *many* clients; with only two phones that averaging is impossible, so
-> the example relies on **SecAgg+** and switches DP noise off. The full privacy
-> budget (**ε ≈ 6 @ ≥ 88 %** accuracy) is demonstrated by `py simulate.py` over
-> the 100-phone fleet.
+> **Privacy note for the 2-phone case:** DP noise (whether drawn client-side
+> under the default `DP_MODE="distributed"` or centrally) needs averaging
+> across *many* clients to stay useful; with only two phones that averaging is
+> impossible, so the example relies on **SecAgg+** and switches DP noise off
+> (`config.DP_NOISE_MULTIPLIER = 0.0`). The full privacy budget (**ε ≈ 6 @
+> ≥ 88 %** accuracy) is demonstrated by `py simulate.py` over the 100-phone
+> fleet.
 
 ---
 
@@ -354,16 +397,30 @@ Running `simulate.py` over a **non-IID fleet of 100 simulated phones** produces
 
 | Evaluation gate (Pipeline.pdf) | Target | Achieved |
 | --- | --- | --- |
-| Category classification accuracy | ≥ 88% | ~90% |
-| Cumulative privacy budget (ε, δ) | small / agreed | ε ≈ 6.0 @ δ=1e-5 |
+| Category classification accuracy | ≥ 88% | ~90% (federated) vs. ~82-84% local-only-baseline — federation adds **+6 to +8 points** |
+| Category macro-F1 / precision / recall | reported | macro-F1 ~0.82, precision ~0.89, recall ~0.80 (federated confusion-matrix evaluation) |
+| Cumulative privacy budget (ε, δ) | small / agreed | ε ≈ 6.0 @ δ=1e-5 (identical whether noise is drawn centrally or client-side/"distributed") |
+| Anomaly-detector AUC | ≥ 0.75 | ~0.999 (mean of each device's own local AUC vs. injected ground-truth anomalies) |
+| Forecast MAPE (30-day, back-tested) | ≤ 15% | currently **not met** at daily-series granularity for a single sparse device (honestly reported — see note below) |
 | Distilled student latency | ≤ 200–500 ms | < 1 ms/txn |
 | Secure aggregation | no individual update visible | SecAgg+ enabled |
+
+> **On the forecast MAPE gate:** a single device's *daily* spend series is
+> sparse and bursty (a couple of transactions a day with occasional large
+> recurring-bill spikes), which is inherently hard to forecast smoothly at
+> daily granularity — this is reported honestly rather than hidden. The
+> **30-day total** forecast (what the dashboard actually surfaces) is far more
+> stable than any single day's prediction; population-level aggregate
+> forecasting is a natural next improvement (see Project_Flow.md).
 
 The dashboard surfaces: fleet KPIs, **category** breakdown, **time-of-day** and
 **weekday** spend, **region-wise** rollups, **federated training** curves
 (accuracy vs. privacy budget per round), a **Federated Exchange** panel (the
-weights/biases each phone transmitted), **group-split settlement** metrics, and
-a **privacy & model governance** panel.
+weights/biases each phone transmitted), **group-split settlement** metrics, a
+**privacy & model governance** panel, plus two dedicated pages: **/analytics**
+(the full behavioural-statistics engine — vendor leaderboard, cohorts,
+correlations, Gini, timing/frequency patterns) and **/compare** (original data
+vs. dashboard reconciliation + the local-only-vs-federated evaluation matrix).
 
 ---
 
@@ -372,31 +429,44 @@ a **privacy & model governance** panel.
 1. **Raw data never leaves the device** — SMS is parsed and stored encrypted
    on-device; only weight deltas / aggregates are transmitted.
 2. **Gradient clipping** bounds each client's contribution (sensitivity).
-3. **SecAgg+** hides every individual update — the server only ever sees the
+3. **Noise added before transmission** — by default (`DP_MODE="distributed"`),
+   each client adds its own calibrated share of Gaussian noise to its clipped
+   delta *before it ever leaves the device*; summed under SecAgg+, `n`
+   independent `1/sqrt(n)`-scaled shares reconstitute exactly the variance a
+   single central draw would provide — identical (ε, δ) guarantee, but no
+   un-noised update is ever transmitted, even under SecAgg+. A legacy
+   `DP_MODE="central"` (noise added once, server-side, to the aggregate) is
+   also available for comparison.
+4. **SecAgg+** hides every individual update — the server only ever sees the
    masked sum (defeats gradient-leakage attacks).
-4. **Central Rényi DP** adds calibrated Gaussian noise to the aggregate; an RDP
-   accountant tracks the cumulative (ε, δ) budget and the evaluation gate
-   enforces it.
-5. **Dashboard shows aggregates only** — never individual-level rows.
+5. **RDP accountant** tracks the cumulative (ε, δ) budget across rounds; the
+   evaluation gate enforces it.
+6. **Federated evaluation** — the accuracy/F1 gate is computed from per-client
+   confusion matrices summed fleet-wide; validation *features* are never
+   centralised, only the resulting aggregate counts.
+7. **Dashboard shows aggregates only** — never individual-level rows. The one
+   exception is the `/compare` page's illustrative raw-sample-transactions
+   panel, explicitly labelled as a single-process simulation artifact that
+   would not exist in a real deployment.
 
 ---
 
 ## Project layout
 
 ```
-config.py              # all tunables (taxonomy, FL round, DP, gates)
-data/generate.py       # synthetic non-IID multi-region fleet generator
+config.py              # all tunables (taxonomy, FL round, DP mode/params, gates)
+data/generate.py       # synthetic non-IID multi-region fleet generator (per-device personas)
 edge/                  # on-device layer (parser, features, models, storage, device)
 federated/             # FL layer (model, dp, secure_agg, client, server)
-cloud/                 # cloud layer (graph, distill, insights, db, aggregator)
-dashboard/             # Flask + Chart.js insights dashboard
+cloud/                 # cloud layer (graph, distill, statistics, reference, insights, db, aggregator)
+dashboard/             # Flask + Chart.js insights dashboard (/, /analytics, /compare)
 examples/              # 2-phone worked example
   make_example_data.py #   regenerate the two JSON expense files
   phone_a_expenses.json
   phone_b_expenses.json
 run_example.py         # guided 2-phone end-to-end demo (JSON -> dashboard)
-simulate.py            # full 100-phone end-to-end orchestration
-artifacts/             # generated snapshots (dashboard.json, cloud.db)
+simulate.py            # full 100-phone end-to-end orchestration (+ baseline + comparison artifact)
+artifacts/             # generated snapshots (dashboard.json, comparison.json, cloud.db)
 ```
 
 ---

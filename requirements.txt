@@ -1,22 +1,23 @@
-# Behavioural Spend Insights (BSI) — Federated Learning prototype
-# Core runtime dependencies (all install cleanly on Python 3.11–3.14)
-numpy>=1.26
-pandas>=2.0
-scikit-learn>=1.3
-flask>=3.0
-networkx>=3.0
-cryptography>=41.0
-
-# ---------------------------------------------------------------------------
-# Production-grade equivalents referenced in Technologies.pdf.
-# These are the components this prototype *emulates* in pure numpy/sklearn so
-# the whole pipeline stays runnable on the newest Python. Swap them in for a
-# real deployment:
-#   xgboost           # on-device spend category classifier
-#   flwr              # Flower — FL client/server orchestration
-#   opacus            # DP-SGD + (eps, delta) accounting (PyTorch)
-#   statsmodels       # ARIMA spend forecasting
-#   torch             # shared-encoder multi-task model / GNN
-#   torch-geometric   # group-split relational Graph Neural Network
-#   neo4j             # managed graph DB for group-split data at scale
-#   mlflow            # model + privacy-budget version tracking
+blinker==1.9.0
+cffi==2.1.1
+click==8.4.2
+cryptography==50.0.0
+Flask==3.1.3
+itsdangerous==2.2.0
+Jinja2==3.1.6
+joblib==1.5.3
+MarkupSafe==3.0.3
+narwhals==2.25.0
+networkx==3.6.1
+numpy==2.5.2
+packaging==26.3
+pandas==3.0.5
+pycparser==3.0
+python-dateutil==2.9.0.post0
+scikit-learn==1.9.0
+scipy==1.18.0
+setuptools==84.0.0
+six==1.17.0
+threadpoolctl==3.6.0
+Werkzeug==3.1.8
+wheel==0.48.0

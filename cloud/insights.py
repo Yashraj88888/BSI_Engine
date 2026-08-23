@@ -18,10 +18,11 @@ def _merge_totals(dst: dict, src: dict) -> None:
 
 
 def build_insights(summaries: list, fl_history: list, graph_features: dict,
-                   distill_report) -> dict:
+                   distill_report, behavioural_stats: dict | None = None) -> dict:
     """Return the full dashboard payload as a JSON-serialisable dict.
 
-    `summaries` are CloudSummary objects; `fl_history` are RoundReport objects.
+    `summaries` are CloudSummary objects; `fl_history` are RoundReport objects;
+    `behavioural_stats` is cloud.statistics.build_behavioural_statistics(...).
     """
     category_totals: dict[str, float] = {}
     hour_hist = [0.0] * 24
@@ -74,13 +75,15 @@ def build_insights(summaries: list, fl_history: list, graph_features: dict,
         "round": r.round,
         "participants": len(r.participants),
         "accuracy": round(r.global_accuracy, 4),
+        "macro_f1": round(r.macro_f1, 4),
         "epsilon": round(r.epsilon, 3),
         "gate_passed": r.gate_passed,
         "regions": r.regions,
     } for r in fl_history]
 
-    final_acc = fl_history[-1].global_accuracy if fl_history else 0.0
-    final_eps = fl_history[-1].epsilon if fl_history else 0.0
+    final = fl_history[-1] if fl_history else None
+    final_acc = final.global_accuracy if final else 0.0
+    final_eps = final.epsilon if final else 0.0
 
     # Federated exchange — the actual weights/biases the phones transmitted in
     # the most recent round (clipped, DP-bounded deltas; never raw data).
@@ -123,10 +126,16 @@ def build_insights(summaries: list, fl_history: list, graph_features: dict,
             "rounds": fl_rows,
             "final_accuracy": round(final_acc, 4),
             "accuracy_target": config.GATE_MIN_ACCURACY,
+            "macro_f1": round(final.macro_f1, 4) if final else 0.0,
+            "weighted_f1": round(final.weighted_f1, 4) if final else 0.0,
+            "macro_precision": round(final.macro_precision, 4) if final else 0.0,
+            "macro_recall": round(final.macro_recall, 4) if final else 0.0,
+            "n_val_examples": final.n_val_examples if final else 0,
             "cumulative_epsilon": round(final_eps, 3),
             "delta": config.DP_DELTA,
             "secure_aggregation": config.SECURE_AGG_ENABLED,
             "noise_multiplier": config.DP_NOISE_MULTIPLIER,
+            "dp_mode": config.DP_MODE,
         },
         "federated_exchange": federated_exchange,
         "distillation": {
@@ -135,4 +144,32 @@ def build_insights(summaries: list, fl_history: list, graph_features: dict,
             "latency_budget_ms": config.GATE_MAX_LATENCY_MS,
             "meets_latency": distill_report.inference_ms <= config.GATE_MAX_LATENCY_MS,
         },
+        "behavioural_statistics": behavioural_stats or {},
+        "evaluation_gates": _evaluation_gates(final, distill_report, behavioural_stats),
+    }
+
+
+def _evaluation_gates(final_round, distill_report, stats: dict | None) -> dict:
+    """Consolidated Pipeline.pdf "Evaluation Parameters" panel: accuracy, F1,
+    anomaly AUC, forecast MAPE and latency — each with its target and PASS/
+    REVIEW verdict, in one place for the dashboard's governance view."""
+    stats = stats or {}
+    anomaly_gate = stats.get("anomaly_overview", {})
+    forecast_gate = stats.get("forecast_overview", {})
+    acc = final_round.global_accuracy if final_round else 0.0
+    f1 = final_round.macro_f1 if final_round else 0.0
+    latency_ok = distill_report.inference_ms <= config.GATE_MAX_LATENCY_MS
+    return {
+        "accuracy": {"value": round(acc, 4), "target": config.GATE_MIN_ACCURACY,
+                    "passed": acc >= config.GATE_MIN_ACCURACY},
+        "macro_f1": {"value": round(f1, 4), "target": None, "passed": None},
+        "anomaly_auc": {"value": anomaly_gate.get("mean_local_auc"),
+                        "target": config.GATE_MIN_ANOMALY_AUC,
+                        "passed": anomaly_gate.get("gate_passed", False)},
+        "forecast_mape_pct": {"value": forecast_gate.get("median_mape_pct"),
+                              "target": round(config.GATE_MAX_FORECAST_MAPE * 100, 2),
+                              "passed": forecast_gate.get("gate_passed", False)},
+        "distilled_latency_ms": {"value": round(distill_report.inference_ms, 3),
+                                 "target": config.GATE_MAX_LATENCY_MS,
+                                 "passed": latency_ok},
     }

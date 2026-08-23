@@ -37,7 +37,10 @@ class DeviceInsights:
 
 @dataclass
 class CloudSummary:
-    """Aggregated, privacy-safe payload sent to the cloud (never raw rows)."""
+    """Aggregated, privacy-safe payload sent to the cloud (never raw rows).
+    Every field below is itself an on-device AGGREGATE (a total, a histogram,
+    a distribution statistic, a single scalar score) — the fine-grained
+    per-transaction rows behind them never leave this device."""
     device_id: str
     region: str
     category_totals: dict[str, float]
@@ -50,6 +53,19 @@ class CloudSummary:
     recurring_monthly: float
     forecast_next_30d: float
     split_events: list[dict]              # user-uploaded {peer, amount, ts}
+    # --- behavioural-statistics aggregates (cloud/statistics.py) ---
+    vendor_totals: dict[str, float] = field(default_factory=dict)     # top-N by spend
+    vendor_counts: dict[str, int] = field(default_factory=dict)       # top-N by frequency
+    channel_totals: dict[str, float] = field(default_factory=dict)    # spend by UPI/CARD/...
+    amount_stats: dict[str, float] = field(default_factory=dict)      # mean/median/std/percentiles
+    dom_histogram: list[float] = field(default_factory=list)          # 31-bin day-of-month spend
+    weekend_ratio: float = 0.0                 # weekend spend / total spend
+    inter_txn_gap_days: dict[str, float] = field(default_factory=dict)  # mean/median gap
+    savings_rate: float | None = None          # (income - spend) / income
+    forecast_mape: float = 0.0
+    anomaly_auc: float | None = None           # device-local AUC vs injected ground truth
+    n_unique_vendors: int = 0
+    n_unique_categories: int = 0
 
 
 @dataclass
@@ -80,6 +96,7 @@ class EdgeDevice:
                 "region": self.region,
                 "is_split": tx.is_split,
                 "split_with": tx.split_with,
+                "is_injected_anomaly": getattr(tx, "is_injected_anomaly", False),
             }
             records.append(rec)
         self._store.add_many(records)
@@ -174,8 +191,16 @@ class EdgeDevice:
     def cloud_summary(self) -> CloudSummary:
         hour = [0.0] * 24
         dow = [0.0] * 7
+        dom = [0.0] * 31
         cat_totals: dict[str, float] = {}
+        vendor_totals: dict[str, float] = {}
+        vendor_counts: dict[str, int] = {}
+        channel_totals: dict[str, float] = {}
         total_spend = total_income = 0.0
+        weekend_spend = 0.0
+        debit_amounts: list[float] = []
+        debit_times: list[datetime] = []
+
         for t in self._txns:
             if t["is_credit"]:
                 total_income += t["amount"]
@@ -183,7 +208,15 @@ class EdgeDevice:
             total_spend += t["amount"]
             hour[t["ts"].hour] += t["amount"]
             dow[t["ts"].weekday()] += t["amount"]
+            dom[t["ts"].day - 1] += t["amount"]
             cat_totals[t["category"]] = cat_totals.get(t["category"], 0.0) + t["amount"]
+            vendor_totals[t["vendor"]] = vendor_totals.get(t["vendor"], 0.0) + t["amount"]
+            vendor_counts[t["vendor"]] = vendor_counts.get(t["vendor"], 0) + 1
+            channel_totals[t["channel"]] = channel_totals.get(t["channel"], 0.0) + t["amount"]
+            if t["ts"].weekday() >= 5:
+                weekend_spend += t["amount"]
+            debit_amounts.append(t["amount"])
+            debit_times.append(t["ts"])
 
         flags = anomaly.detect(self._txns)
         rec = recurring.detect(self._txns)
@@ -193,6 +226,49 @@ class EdgeDevice:
              "ts": t["ts"].isoformat()}
             for t in self._txns if t.get("is_split") and t.get("split_with")
         ]
+
+        # Top-N vendors only (bounds payload size and avoids exposing the
+        # long tail of one-off, potentially identifying merchant visits).
+        top_vendor_totals = dict(
+            sorted(vendor_totals.items(), key=lambda kv: -kv[1])[:config.VENDOR_TOP_N])
+        top_vendor_counts = dict(
+            sorted(vendor_counts.items(), key=lambda kv: -kv[1])[:config.VENDOR_TOP_N])
+
+        amounts = np.array(debit_amounts) if debit_amounts else np.zeros(1)
+        amount_stats = {
+            "mean": round(float(amounts.mean()), 2),
+            "median": round(float(np.median(amounts)), 2),
+            "std": round(float(amounts.std()), 2),
+            "min": round(float(amounts.min()), 2),
+            "max": round(float(amounts.max()), 2),
+            "p25": round(float(np.percentile(amounts, 25)), 2),
+            "p75": round(float(np.percentile(amounts, 75)), 2),
+            "p90": round(float(np.percentile(amounts, 90)), 2),
+            "p95": round(float(np.percentile(amounts, 95)), 2),
+        }
+
+        ordered_times = sorted(debit_times)
+        if len(ordered_times) >= 2:
+            gaps = np.array([
+                (ordered_times[i + 1] - ordered_times[i]).total_seconds() / 86400.0
+                for i in range(len(ordered_times) - 1)
+            ])
+            gaps = gaps[gaps >= 0]
+            gap_stats = {
+                "mean_days": round(float(gaps.mean()), 2) if len(gaps) else 0.0,
+                "median_days": round(float(np.median(gaps)), 2) if len(gaps) else 0.0,
+            }
+        else:
+            gap_stats = {"mean_days": 0.0, "median_days": 0.0}
+
+        weekend_ratio = weekend_spend / total_spend if total_spend > 0 else 0.0
+        savings_rate = ((total_income - total_spend) / total_income
+                       if total_income > 0 else None)
+
+        labels = np.array([1 if t.get("is_injected_anomaly") else 0
+                           for t in self._txns])
+        scores = anomaly.anomaly_scores(self._txns)
+        auc = anomaly.local_auc(scores, labels)
 
         return CloudSummary(
             device_id=self.device_id,
@@ -208,6 +284,18 @@ class EdgeDevice:
                                   if r.kind == "recurring"),
             forecast_next_30d=fc.predicted_total,
             split_events=splits,
+            vendor_totals=top_vendor_totals,
+            vendor_counts=top_vendor_counts,
+            channel_totals=channel_totals,
+            amount_stats=amount_stats,
+            dom_histogram=dom,
+            weekend_ratio=round(weekend_ratio, 4),
+            inter_txn_gap_days=gap_stats,
+            savings_rate=round(savings_rate, 4) if savings_rate is not None else None,
+            forecast_mape=fc.mape,
+            anomaly_auc=auc,
+            n_unique_vendors=len(vendor_totals),
+            n_unique_categories=len(cat_totals),
         )
 
     def close(self) -> None:

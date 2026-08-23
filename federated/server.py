@@ -4,11 +4,17 @@ Responsibilities:
   1. Stratified client selection (region-balanced, Infrastructure section).
   2. Model dispatch of current global weights.
   3. Trigger local training on each participant.
-  4. (clipping happens client-side)
+  4. Clipping (client-side) + DP_MODE="distributed": noise also added
+     client-side, before transmission (see federated/client.py, federated/dp.py).
   5-6. Secure upload + SecAgg+ aggregation (masks cancel).
-  7. Central DP Gaussian noise on the aggregate + RDP budget accounting.
+  7. DP_MODE="central" (legacy): server adds Gaussian noise to the aggregate.
+     Either way, the RDP accountant tracks the cumulative privacy budget.
   8. Global update.
-  9. Evaluation gate (accuracy / privacy budget).
+  9. Federated evaluation gate: every client scores the new global model on
+     its own held-out split and returns only accuracy + a confusion matrix
+     (both aggregates) — never validation features. The server sums the
+     per-client confusion matrices into one fleet-wide confusion matrix and
+     derives accuracy, macro/weighted F1, precision and recall from it.
 Distillation (10) and rollout (11) are handled by the cloud + device layers.
 """
 from __future__ import annotations
@@ -34,17 +40,43 @@ class RoundReport:
     delta: float
     gate_passed: bool
     notes: str = ""
+    macro_f1: float = 0.0
+    weighted_f1: float = 0.0
+    macro_precision: float = 0.0
+    macro_recall: float = 0.0
+    n_val_examples: int = 0
     # Per-participant transmitted-update metadata (the "weights and biases sent"
-    # to the central model — clipped deltas, never raw data).
+    # to the central model — clipped, DP-noised deltas, never raw data).
     updates: list[dict] = field(default_factory=list)
+
+
+def _confusion_metrics(cm: np.ndarray) -> dict:
+    """Precision/recall/F1 (macro + support-weighted) derived from an
+    n_classes x n_classes confusion matrix (rows=true, cols=predicted)."""
+    tp = np.diag(cm).astype(float)
+    support = cm.sum(axis=1).astype(float)
+    predicted = cm.sum(axis=0).astype(float)
+    fp = predicted - tp
+    fn = support - tp
+    precision = np.divide(tp, tp + fp, out=np.zeros_like(tp), where=(tp + fp) > 0)
+    recall = np.divide(tp, tp + fn, out=np.zeros_like(tp), where=(tp + fn) > 0)
+    f1 = np.divide(2 * precision * recall, precision + recall,
+                   out=np.zeros_like(tp), where=(precision + recall) > 0)
+    total = support.sum()
+    present = support > 0
+    return {
+        "accuracy": float(tp.sum() / total) if total > 0 else 0.0,
+        "macro_precision": float(precision[present].mean()) if present.any() else 0.0,
+        "macro_recall": float(recall[present].mean()) if present.any() else 0.0,
+        "macro_f1": float(f1[present].mean()) if present.any() else 0.0,
+        "weighted_f1": float((f1 * support).sum() / total) if total > 0 else 0.0,
+    }
 
 
 @dataclass
 class FLServer:
     clients: dict[str, FLClient]
     client_region: dict[str, str]
-    X_val: np.ndarray
-    y_val: np.ndarray
     seed: int = config.RANDOM_SEED
 
     global_model: SoftmaxClassifier = field(init=False)
@@ -83,23 +115,42 @@ class FLServer:
             i += 1
         return selected
 
+    # ---- step 9: federated evaluation --------------------------------------- #
+    def _federated_evaluate(self) -> dict:
+        """Ask every client to score the CURRENT global model on its own
+        held-out split. Only accuracy + a confusion matrix leave each device."""
+        global_flat = self.global_model.get_flat()
+        n_classes = config.N_CLASSES
+        total_cm = np.zeros((n_classes, n_classes), dtype=np.int64)
+        n_val_total = 0
+        for client in self.clients.values():
+            _acc, n_val, cm = client.evaluate(global_flat)
+            total_cm += cm
+            n_val_total += n_val
+        metrics = _confusion_metrics(total_cm)
+        metrics["n_val_examples"] = n_val_total
+        return metrics
+
     # ---- one full round --------------------------------------------------- #
     def run_round(self, round_idx: int) -> RoundReport:
         participants = self._select_clients()
         global_flat = self.global_model.get_flat()
         base_seed = self.seed * 131 + round_idx
+        n_participants = len(participants)
 
-        # steps 3-4: local training + clipping.
+        # steps 3-4: local training + clipping (+ local DP noise if
+        # DP_MODE == "distributed" — added before the delta leaves the device).
         deltas: dict[int, np.ndarray] = {}
         update_meta: list[dict] = []
         n_w = self.global_model.n_features * self.global_model.n_classes
         for local_idx, cid in enumerate(participants):
             delta, n_ex = self.clients[cid].local_update(
-                global_flat, round_seed=base_seed + local_idx
+                global_flat, round_seed=base_seed + local_idx,
+                n_participants=n_participants,
             )
             deltas[local_idx] = delta
             # Capture what this phone transmits: the weight-matrix delta and the
-            # bias-vector delta (clipped, DP-bounded) — never raw transactions.
+            # bias-vector delta (clipped, DP-noised) — never raw transactions.
             update_meta.append({
                 "device": cid,
                 "region": self.client_region.get(cid, "-"),
@@ -123,19 +174,24 @@ class FLServer:
         else:
             summed = np.sum(list(deltas.values()), axis=0)
 
-        # step 7: central DP noise on the aggregate + budget accounting.
-        noise = dp.gaussian_noise(
-            summed.shape, config.DP_CLIP_NORM,
-            config.DP_NOISE_MULTIPLIER, self._np_rng,
-        )
-        mean_delta = (summed + noise) / max(1, len(indices))
+        # step 7: (legacy "central" mode only) add the remaining Gaussian
+        # noise here. In "distributed" mode every client already added its
+        # share before transmission, so the aggregate is already fully noised.
+        if config.DP_MODE == "central":
+            noise = dp.gaussian_noise(
+                summed.shape, config.DP_CLIP_NORM,
+                config.DP_NOISE_MULTIPLIER, self._np_rng,
+            )
+            summed = summed + noise
+        mean_delta = summed / max(1, len(indices))
         self.accountant.step()
 
         # step 8: global update (FedOpt-style server learning rate).
         self.global_model.set_flat(global_flat + config.SERVER_LR * mean_delta)
 
-        # step 9: evaluation gate.
-        acc = self.global_model.accuracy(self.X_val, self.y_val)
+        # step 9: federated evaluation + gate.
+        eval_metrics = self._federated_evaluate()
+        acc = eval_metrics["accuracy"]
         eps = self.accountant.epsilon()
         gate = acc >= config.GATE_MIN_ACCURACY
 
@@ -153,6 +209,11 @@ class FLServer:
             delta=config.DP_DELTA,
             gate_passed=bool(gate),
             notes="accuracy gate met" if gate else "below accuracy target",
+            macro_f1=eval_metrics["macro_f1"],
+            weighted_f1=eval_metrics["weighted_f1"],
+            macro_precision=eval_metrics["macro_precision"],
+            macro_recall=eval_metrics["macro_recall"],
+            n_val_examples=eval_metrics["n_val_examples"],
             updates=update_meta,
         )
         self.history.append(report)
@@ -162,3 +223,30 @@ class FLServer:
         for r in range(1, rounds + 1):
             self.run_round(r)
         return self.history
+
+
+def local_only_baseline(clients: dict[str, FLClient], X_val: np.ndarray,
+                        y_val: np.ndarray, epochs: int,
+                        seed: int = config.RANDOM_SEED) -> dict:
+    """DEMO/VALIDATION UTILITY ONLY — not part of the production round above.
+
+    Train each device's model alone, with no federation whatsoever, for the
+    same total number of local epochs a device would accumulate across every
+    federated round (`epochs = rounds * LOCAL_EPOCHS`), then evaluate on a
+    single pooled validation set (built once, centrally, purely for this A/B
+    comparison) so every candidate model — federated or solo — is graded on
+    the identical yardstick. In production this pooled set would not exist;
+    the production gate above uses per-client federated evaluation instead."""
+    accs = []
+    for i, client in enumerate(clients.values()):
+        model = SoftmaxClassifier(seed=seed + i)
+        model.train(client.X, client.y, epochs=epochs, lr=config.LOCAL_LR,
+                   batch=config.LOCAL_BATCH, seed=seed + i)
+        accs.append(model.accuracy(X_val, y_val))
+    accs = np.array(accs) if accs else np.zeros(0)
+    return {
+        "n_devices": len(accs),
+        "mean_accuracy": float(accs.mean()) if len(accs) else 0.0,
+        "min_accuracy": float(accs.min()) if len(accs) else 0.0,
+        "max_accuracy": float(accs.max()) if len(accs) else 0.0,
+    }

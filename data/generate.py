@@ -66,6 +66,7 @@ class Transaction:
     is_split: bool = False
     split_with: str | None = None
     raw_sms: str = ""
+    is_injected_anomaly: bool = False   # ground truth for anomaly-detector AUC
 
     def as_dict(self) -> dict:
         d = self.__dict__.copy()
@@ -95,6 +96,17 @@ def _amount(category: str, rng: random.Random) -> float:
     return round(max(15.0, val), 2)
 
 
+# Discretionary (non-recurring) spend categories and their population-average
+# weights. Real weights are perturbed per device (see DeviceProfile.affinity)
+# so devices have genuinely different spending *personalities*, not just
+# different recurring-bill timing — this is what makes cohort/persona
+# clustering downstream (cloud/statistics.py) find real behavioural structure
+# instead of collapsing every device into the same population average.
+DISCRETIONARY_CATEGORIES = ["Food", "Groceries", "Transport", "Shopping",
+                           "Entertainment", "Health", "Misc"]
+_DISCRETIONARY_BASE_WEIGHTS = [0.26, 0.18, 0.2, 0.12, 0.1, 0.08, 0.06]
+
+
 @dataclass
 class DeviceProfile:
     device_id: str
@@ -102,6 +114,7 @@ class DeviceProfile:
     salary_day: int
     recurring_day: dict = field(default_factory=dict)
     favourite: dict = field(default_factory=dict)
+    affinity: dict = field(default_factory=dict)   # per-category spending-personality multiplier
 
 
 def _make_profile(idx: int, rng: random.Random) -> DeviceProfile:
@@ -114,6 +127,7 @@ def _make_profile(idx: int, rng: random.Random) -> DeviceProfile:
     for cat in RECURRING_CATEGORIES:
         prof.recurring_day[cat] = rng.randint(1, 28)
         prof.favourite[cat] = rng.choice(MERCHANTS[cat])
+    prof.affinity = {c: rng.uniform(0.5, 2.2) for c in DISCRETIONARY_CATEGORIES}
     return prof
 
 
@@ -152,10 +166,13 @@ def generate_device_transactions(
                             raw_sms=_sms(vendor, amt, ch, ts, False))
             )
 
-    # 2) Everyday discretionary spending.
-    discretionary = ["Food", "Groceries", "Transport", "Shopping",
-                     "Entertainment", "Health", "Misc"]
-    weights = [0.26, 0.18, 0.2, 0.12, 0.1, 0.08, 0.06]
+    # 2) Everyday discretionary spending — each device's own affinity-weighted
+    # mix, not the population-average mix, so different devices genuinely
+    # favour different categories (a real, discoverable spending persona).
+    discretionary = DISCRETIONARY_CATEGORIES
+    raw_weights = [w * prof.affinity[c] for c, w in zip(discretionary, _DISCRETIONARY_BASE_WEIGHTS)]
+    wsum = sum(raw_weights)
+    weights = [w / wsum for w in raw_weights]
     while len(txns) < n_target:
         cat = rng.choices(discretionary, weights=weights)[0]
         offset = rng.uniform(0, days)
@@ -185,16 +202,18 @@ def generate_device_transactions(
         )
 
     # 4) A few genuine anomalies (large one-off spends) for anomaly detection.
+    lo, hi = config.INJECTED_ANOMALY_TAIL
     for _ in range(rng.randint(1, 3)):
         cat = rng.choice(["Shopping", "Health", "Misc"])
         offset = rng.uniform(0, days)
         ts = (start + timedelta(days=offset)).replace(hour=rng.randint(9, 22))
         mean, spread = AMOUNT_PROFILE[cat]
-        amt = round(mean + spread * rng.uniform(4, 7), 2)  # far tail
+        amt = round(mean + spread * rng.uniform(lo, hi), 2)  # far tail
         vendor = rng.choice(MERCHANTS[cat])
         txns.append(
             Transaction(prof.device_id, ts, vendor, amt, "CARD", cat, prof.region,
-                        raw_sms=_sms(vendor, amt, "CARD", ts, False))
+                        raw_sms=_sms(vendor, amt, "CARD", ts, False),
+                        is_injected_anomaly=True)
         )
 
     txns.sort(key=lambda t: t.ts)

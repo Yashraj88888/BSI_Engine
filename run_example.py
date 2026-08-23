@@ -72,7 +72,6 @@ def main() -> None:
     devices: dict[str, EdgeDevice] = {}
     clients: dict[str, FLClient] = {}
     region: dict[str, str] = {}
-    val_X, val_y = [], []
 
     for dev_id, fname in PHONES:
         records = _load(os.path.join(EX_DIR, fname))
@@ -99,12 +98,10 @@ def main() -> None:
         X, y = dev.training_tensors()
         idx = np.random.default_rng(hash(dev_id) % 2**32).permutation(X.shape[0])
         nv = max(1, int(X.shape[0] * 0.15))
-        clients[dev_id] = FLClient(dev_id, X[idx[nv:]], y[idx[nv:]])
-        val_X.append(X[idx[:nv]])
-        val_y.append(y[idx[:nv]])
-
-    X_val = np.vstack(val_X)
-    y_val = np.concatenate(val_y)
+        # Validation split stays attached to this client for federated
+        # evaluation — only its accuracy/confusion-matrix ever leave it.
+        clients[dev_id] = FLClient(dev_id, X[idx[nv:]], y[idx[nv:]],
+                                   X[idx[:nv]], y[idx[:nv]])
 
     _rule("STEP 2 · FEDERATED — phones send WEIGHTS + BIASES to the central model")
     print(f"  Model on each phone: softmax classifier with "
@@ -113,8 +110,7 @@ def main() -> None:
     print(f"  Only the (clipped, DP-bounded) weight/bias deltas are transmitted "
           f"— never raw expenses.\n")
 
-    server = FLServer(clients=clients, client_region=region,
-                      X_val=X_val, y_val=y_val)
+    server = FLServer(clients=clients, client_region=region)
     server.train(ROUNDS)
 
     # Show exactly what each phone transmitted in the final round.
@@ -153,7 +149,8 @@ def main() -> None:
           f"Rs {f['total_income']:,.0f}")
     print(f"  Anomalies flagged    : {f['anomalies_flagged']}")
     print(f"  Snapshot written     : {config.DASHBOARD_DATA_PATH}")
-    print(f"\n  View it:  py -m dashboard.app   ->  http://127.0.0.1:5000")
+    print(f"\n  View it:  py -m dashboard.app   ->  "
+          f"http://127.0.0.1:{config.DASHBOARD_PORT}")
     print("=" * 66)
 
     for d in devices.values():

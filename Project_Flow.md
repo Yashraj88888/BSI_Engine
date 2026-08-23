@@ -45,7 +45,7 @@ the exact file/function and the exact numbers currently configured in
 | Model size (what actually gets transmitted) | **1,584 floats** = (143 × 11 weight matrix = 1,573) + (11 biases) ≈ **6.2 KB** as float32 / **12.4 KB** as float64 **per phone, per round** | `federated/model.py` (`SoftmaxClassifier.get_flat/set_flat`) |
 | Simulated fleet size | 100 devices, 140–260 transactions each (non-IID) | `config.N_DEVICES`, `config.TXNS_PER_DEVICE` |
 | Federated rounds | 18 rounds, 20 clients sampled per round, 10 local epochs, local LR 0.6, server LR 2.0 | `config.FL_ROUNDS/CLIENTS_PER_ROUND/LOCAL_EPOCHS/LOCAL_LR/SERVER_LR` |
-| Privacy budget | clip norm 2.0, noise multiplier 1.2, target δ=1e-5 → measured ε ≈ 6.0 after 18 rounds | `config.DP_CLIP_NORM/DP_NOISE_MULTIPLIER/DP_DELTA` |
+| Privacy budget | clip norm 2.0, noise multiplier 1.2, target δ=1e-5 → measured ε ≈ 6.0 after 18 rounds. Noise is drawn **client-side, before transmission**, by default (`DP_MODE="distributed"`) — each client adds a `1/sqrt(n_participants)`-scaled share to its own clipped delta; a legacy `DP_MODE="central"` (noise added once, server-side) is also available | `config.DP_CLIP_NORM/DP_NOISE_MULTIPLIER/DP_DELTA/DP_MODE` |
 | Evaluation gate | accuracy ≥ 88%, forecast MAPE ≤ 15%, anomaly AUC ≥ 0.75, distilled latency ≤ 500ms | `config.GATE_*` |
 
 ### 1.2 Walkthrough — one phone, one day
@@ -109,16 +109,17 @@ sequenceDiagram
     S->>DN: Step 2 — dispatch current global flat weights
 
     Note over D1,DN: Step 3 — FLClient.local_update():\nclone model, SGD for 10 epochs on local (X, y)
-    Note over D1,DN: Step 4 — dp.clip_delta(): L2-clip (new_weights - global_weights) to norm <= 2.0
+    Note over D1,DN: Step 4 — dp.clip_delta(): L2-clip (new_weights - global_weights) to norm <= 2.0,\nTHEN dp.local_gaussian_noise(): add this client's 1/sqrt(n)-scaled noise share
 
-    D1->>S: Step 5 — upload clipped delta (never raw data)
-    D2->>S: Step 5 — upload clipped delta
-    DN->>S: Step 5 — upload clipped delta
+    D1->>S: Step 5 — upload clipped, already-noised delta (never raw data)
+    D2->>S: Step 5 — upload clipped, already-noised delta
+    DN->>S: Step 5 — upload clipped, already-noised delta
 
     Note over S: Step 6 — secure_agg.py: pairwise-masked sum (SecAgg+ emulation).\nServer only ever recovers the SUM, never one phone's own delta.
-    Note over S: Step 7 — dp.gaussian_noise(): add calibrated noise to the aggregate;\nRDPAccountant.step() logs privacy spend
+    Note over S: Step 7 — sum of n independent noise shares = one central draw's variance;\nRDPAccountant.step() logs privacy spend (same math regardless of DP_MODE)
     Note over S: Step 8 — global_model.set_flat(global + SERVER_LR * mean_delta)  [FedAvg]
-    Note over S: Step 9 — evaluate on held-out (X_val, y_val): accuracy gate >= 0.88
+    Note over D1,DN: Step 9 — FLClient.evaluate(): each device scores the NEW global model\non its own held-out split, returns accuracy + a confusion matrix (never features)
+    Note over S: Step 9 — sum every device's confusion matrix -> fleet accuracy / macro-F1 gate >= 0.88
     Note over S: Step 10 — cloud/distill.py: distil global model -> mobile-sized student
     S-->>D1: Step 11 — push distilled student on next app sync
     S-->>D2: Step 11 — push distilled student on next app sync
@@ -160,20 +161,34 @@ plus the trained global model:
    identically-shaped "student" model to mimic them. It reports student/
    teacher agreement and measured per-transaction latency (target ≤200–500ms;
    this softmax model measures **<1ms**).
-3. **Insights aggregation** — `cloud/insights.py`.`build_insights()` merges
+3. **Behavioural statistics** — `cloud/statistics.py`.`build_behavioural_statistics()`
+   turns every device's aggregate into population-level analysis: category
+   economics (share of wallet, per-device spread, Gini), a vendor leaderboard
+   with HHI concentration, transaction-amount distribution percentiles,
+   timing patterns (peak hour/weekday, weekend share, salary-day effect),
+   frequency & recurring-commitment stats, savings-rate distribution,
+   region-vs-population z-scores, category co-occurrence correlation, and
+   k-means behavioural cohort segmentation.
+4. **Insights aggregation** — `cloud/insights.py`.`build_insights()` merges
    every device's totals/histograms into fleet-wide category totals,
    region-wise spend/income/top-category rollups, hour-of-day and day-of-week
-   spend curves, the FL round history (accuracy/ε per round), and the
-   Federated Exchange transparency table. This is the layer where
+   spend curves, the FL round history (accuracy/macro-F1/ε per round), the
+   Federated Exchange transparency table, the full behavioural-statistics
+   payload, and a consolidated evaluation-gates panel (accuracy, macro-F1,
+   anomaly AUC, forecast MAPE, distilled latency). This is the layer where
    population-level behavioural patterns become visible — patterns no single
    device's data could reveal on its own.
-4. **Persistence** — `cloud/db.py`.`CloudDB` snapshots the payload; the same
+5. **Persistence** — `cloud/db.py`.`CloudDB` snapshots the payload; the same
    payload is also written straight to `artifacts/dashboard.json`.
-5. **Dashboard** — `dashboard/app.py` (Flask) serves that JSON to a Chart.js
-   frontend at `http://127.0.0.1:5000`: fleet KPIs, category/region/time
+6. **Dashboard** — `dashboard/app.py` (Flask) serves that JSON to a Chart.js
+   frontend at `http://127.0.0.1:5050`: fleet KPIs, category/region/time
    charts, the federated-training accuracy-vs-ε curve, the group-split
-   network, and a privacy/governance panel. It **only ever renders
-   aggregates** — there is no route that can return one user's raw rows.
+   network, and a privacy/governance panel on `/`; the full behavioural
+   statistics engine on `/analytics`; and an original-data-vs-dashboard
+   reconciliation + local-only-vs-federated evaluation matrix on `/compare`.
+   It **only ever renders aggregates** — there is no route that can return
+   one user's raw rows (the `/compare` page's illustrative raw-sample panel is
+   explicitly labelled as a single-process simulation artifact).
 
 ### 1.5 How to run it and see every step happen live
 
@@ -183,11 +198,11 @@ py -m pip install -r requirements.txt
 # 2-phone guided demo — prints every step above with real numbers
 py run_example.py
 
-# full 100-phone fleet — prints round-by-round accuracy/epsilon/gate status
+# full 100-phone fleet — prints round-by-round accuracy/macro-F1/epsilon/gate status
 py simulate.py
 
 # view the resulting aggregated insights
-py -m dashboard.app        # -> http://127.0.0.1:5000
+py -m dashboard.app        # -> http://127.0.0.1:5050 (+ /analytics, /compare)
 ```
 
 ---
@@ -200,20 +215,24 @@ py -m dashboard.app        # -> http://127.0.0.1:5000
 | Edge | Encrypted local storage | ✅ Done (emulated) | SQLite + Fernet stands in for SQLCipher |
 | Edge | Feature engineering | ✅ Done | Hashing-trick vendor encoding, cyclical time features |
 | Edge | Category model | ✅ Done (simplified) | Linear softmax, not XGBoost/shared-encoder multi-task |
-| Edge | Anomaly detection | ✅ Done | Robust per-category Z-score |
+| Edge | Anomaly detection | ✅ Done | Robust per-category Z-score, + on-device AUC vs. injected ground truth |
 | Edge | Recurring-payment detection | ✅ Done | Rule-based, vendor + cadence |
-| Edge | Forecasting | ✅ Done (simplified) | Damped-Holt + weekly seasonality, not full ARIMA |
+| Edge | Forecasting | ✅ Done (simplified) | Damped-Holt + weekly seasonality; daily-series MAPE gate not yet met (see §1.5 note) |
+| Edge | Privacy-safe behavioural aggregates | ✅ Done | Vendor/channel totals, amount-distribution stats, day-of-month histogram, inter-txn gaps, savings rate — all on-device, in `CloudSummary` |
 | Federated | Client-side local training | ✅ Done | Mini-batch SGD, `federated/client.py` |
 | Federated | Gradient/delta clipping | ✅ Done | L2 clip, `dp.clip_delta` |
 | Federated | Secure aggregation | ✅ Done (emulated) | Pairwise PRNG masking, not real SecAgg+ crypto |
-| Federated | Central differential privacy | ✅ Done | Gaussian mechanism + from-scratch Rényi-DP accountant |
-| Federated | FedAvg + evaluation gate | ✅ Done | Stratified client selection, accuracy gate |
+| Federated | Differential privacy | ✅ Done | Gaussian mechanism, drawn **client-side before transmission by default** (`DP_MODE="distributed"`, persistent per-client RNG); legacy central mode also available; from-scratch Rényi-DP accountant |
+| Federated | FedAvg + evaluation gate | ✅ Done | Stratified client selection; **federated evaluation** — per-client confusion matrices summed fleet-wide for accuracy/macro-F1/precision/recall, no centralised validation features |
+| Federated | Local-only-vs-federated benchmark | ✅ Done | `federated.server.local_only_baseline()` — same compute budget, no collaboration, quantifies federation's actual accuracy lift |
 | Cloud | Group-split relational graph | ✅ Done | NetworkX, not Neo4j |
 | Cloud | Knowledge distillation | ✅ Done | Soft-label teacher→student |
+| Cloud | Behavioural statistics engine | ✅ Done | `cloud/statistics.py` — category economics, vendor leaderboard/HHI, amount distribution, timing/frequency patterns, savings analysis, regional z-scores, category correlation, k-means cohorts, Gini inequality |
+| Cloud | Consolidated evaluation gates | ✅ Done | Accuracy, macro-F1, anomaly AUC, forecast MAPE, distilled latency — each against its Pipeline.pdf target, surfaced in `insights.py`/`/analytics` |
 | Cloud | Region/time/category insights | ✅ Done | Full aggregation pipeline |
 | Cloud | Persistence | ✅ Done (lightweight) | Local snapshot DB, not a managed cloud DB |
-| Dashboard | Flask + Chart.js UI | ✅ Done | Fleet KPIs, all breakdowns, Federated Exchange panel |
-| Orchestration | Synthetic non-IID fleet generator | ✅ Done | `data/generate.py` |
+| Dashboard | Flask + Chart.js UI | ✅ Done | 3 pages: `/` (fleet KPIs, all breakdowns, Federated Exchange), `/analytics` (behavioural statistics engine), `/compare` (original data vs. dashboard + local-only-vs-federated evaluation matrix) |
+| Orchestration | Synthetic non-IID fleet generator | ✅ Done | `data/generate.py`, now with per-device discretionary-spend personas (affinity multipliers) so cohort clustering finds genuine behavioural variation |
 | Orchestration | 100-device full simulation | ✅ Done | `simulate.py` |
 | Orchestration | 2-phone guided demo (JSON in/out) | ✅ Done | `run_example.py` |
 | Product | Real Flutter/Android app | ❌ Not started | Nothing in this repo runs on a phone yet |
@@ -413,9 +432,13 @@ rigor. Below is what specifically needs to change.
 | "Show me the encryption" | [edge/storage.py](edge/storage.py) |
 | "Show me the on-device model" | [federated/model.py](federated/model.py) |
 | "Show me what gets transmitted in a round" | [federated/server.py](federated/server.py) (`update_meta` in `run_round`) |
-| "Show me the privacy math" | [federated/dp.py](federated/dp.py) |
+| "Show me clipping + noise added before transmission" | [federated/client.py](federated/client.py) (`local_update`), [federated/dp.py](federated/dp.py) (`clip_delta`, `local_gaussian_noise`) |
 | "Show me the secure aggregation" | [federated/secure_agg.py](federated/secure_agg.py) |
+| "Show me the federated evaluation (accuracy/F1 gate)" | [federated/client.py](federated/client.py) (`evaluate`), [federated/server.py](federated/server.py) (`_federated_evaluate`, `_confusion_metrics`) |
+| "Show me local-only vs. federated accuracy" | [federated/server.py](federated/server.py) (`local_only_baseline`), rendered at `/compare` |
 | "Show me the deep cloud analysis" | [cloud/aggregator.py](cloud/aggregator.py), [cloud/graph.py](cloud/graph.py), [cloud/distill.py](cloud/distill.py) |
+| "Show me the population behavioural statistics" | [cloud/statistics.py](cloud/statistics.py), rendered at `/analytics` |
+| "Show me original data vs. what the dashboard shows" | [cloud/reference.py](cloud/reference.py), rendered at `/compare` |
 | "Show me the dashboard" | [dashboard/app.py](dashboard/app.py), [dashboard/templates/index.html](dashboard/templates/index.html) |
-| "Run the whole thing" | `py run_example.py` (2 phones) or `py simulate.py` (100 phones) |
+| "Run the whole thing" | `py run_example.py` (2 phones) or `py simulate.py` (100 phones), then `py -m dashboard.app` -> http://127.0.0.1:5050 |
 | "All the tunable numbers" | [config.py](config.py) |

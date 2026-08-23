@@ -31,9 +31,31 @@ def clip_delta(delta: np.ndarray, clip_norm: float) -> np.ndarray:
 
 def gaussian_noise(shape, clip_norm: float, noise_multiplier: float,
                    rng: np.random.Generator) -> np.ndarray:
-    """Central Gaussian noise added to the summed (masked) update (step 7)."""
+    """Central Gaussian noise added to the summed (masked) update (legacy
+    "central" DP_MODE, step 7)."""
     sigma = noise_multiplier * clip_norm
     return rng.normal(0.0, sigma, size=shape)
+
+
+def local_gaussian_noise(shape, clip_norm: float, noise_multiplier: float,
+                         n_participants: int,
+                         rng: np.random.Generator) -> np.ndarray:
+    """Per-client share of the DP noise, added BEFORE the update leaves the
+    device ("distributed" DP_MODE).
+
+    If every one of `n_participants` clients independently draws noise with
+    std `sigma_total / sqrt(n_participants)`, the sum of those n iid draws has
+    variance `n * (sigma_total/sqrt(n))^2 = sigma_total^2` — exactly the
+    variance a single central draw of std `sigma_total` would contribute to
+    the aggregate. So splitting the noise across clients this way gives the
+    identical (epsilon, delta) guarantee as central DP, while ensuring each
+    upload already carries its own calibrated noise before transmission.
+    """
+    if n_participants <= 0:
+        return np.zeros(shape)
+    sigma_total = noise_multiplier * clip_norm
+    sigma_local = sigma_total / math.sqrt(n_participants)
+    return rng.normal(0.0, sigma_local, size=shape)
 
 
 # --------------------------------------------------------------------------- #
