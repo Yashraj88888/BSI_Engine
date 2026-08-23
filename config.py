@@ -17,14 +17,6 @@ DATA_DIR = os.path.join(ROOT_DIR, "data")
 ARTIFACT_DIR = os.path.join(ROOT_DIR, "artifacts")
 CLOUD_DB_PATH = os.path.join(ARTIFACT_DIR, "cloud.db")
 DASHBOARD_DATA_PATH = os.path.join(ARTIFACT_DIR, "dashboard.json")
-COMPARISON_DATA_PATH = os.path.join(ARTIFACT_DIR, "comparison.json")
-MOBILE_STATE_PATH = os.path.join(ARTIFACT_DIR, "mobile_state.json")
-MOBILE_SUMMARIES_PATH = os.path.join(ARTIFACT_DIR, "mobile_summaries.json")
-
-# 5000 collides with macOS's AirPlay Receiver (ControlCenter); default to a
-# port that doesn't need that service disabled. Override with BSI_DASHBOARD_PORT.
-DASHBOARD_PORT = int(os.environ.get("BSI_DASHBOARD_PORT", 5050))
-DASHBOARD_HOST = os.environ.get("BSI_DASHBOARD_HOST", "127.0.0.1")
 
 os.makedirs(ARTIFACT_DIR, exist_ok=True)
 
@@ -57,6 +49,11 @@ CHANNELS = ["UPI", "CARD", "NETBANKING", "WALLET", "CASH"]
 VENDOR_HASH_DIM = 128
 
 # --------------------------------------------------------------------------- #
+# Contract / model versioning (locked interfaces, see contracts/)
+# --------------------------------------------------------------------------- #
+MODEL_VERSION = "v1.0.0"         # human-readable model tag (manual bump)
+
+# --------------------------------------------------------------------------- #
 # Federated learning round (Pipeline.pdf, 11-step round)
 # --------------------------------------------------------------------------- #
 FL_ROUNDS = 18                 # global training rounds
@@ -66,30 +63,16 @@ LOCAL_LR = 0.6                 # local SGD learning rate
 LOCAL_BATCH = 32
 SERVER_LR = 2.0                # server-side FedAvg step size (FedOpt-style)
 
-# Differential privacy — an RDP accountant tracks the cumulative (eps, delta)
-# budget (Technologies.pdf: "Renyi DP ... seems to be good, in order to avoid
-# heavy data degradation") regardless of *where* the Gaussian noise is drawn.
+# Differential privacy — central DP with an RDP accountant (Technologies.pdf:
+# "Renyi DP on central seems to be good, in order to avoid heavy data
+# degradation").
 DP_CLIP_NORM = 2.0             # L2 clip on each client delta (step 4)
 DP_NOISE_MULTIPLIER = 1.2      # sigma relative to clip norm (step 7)
 DP_DELTA = 1e-5               # target delta for (eps, delta)
-
-# DP_MODE governs *where* the Gaussian noise is generated:
-#   "distributed" (default, industry pattern) - each client adds its own share
-#     of the noise, scaled by 1/sqrt(n_participants), to its clipped delta
-#     BEFORE it ever leaves the device. Once SecAgg+ sums n iid client noise
-#     draws the aggregate variance matches (noise_multiplier * clip_norm)^2
-#     exactly - identical privacy guarantee, but no unmasked update, clipped or
-#     otherwise, is ever transmitted without its own local noise already on it.
-#   "central" (legacy) - clients only clip; the server adds all the noise to
-#     the securely-aggregated sum. Kept for comparison/ablation.
-DP_MODE = "distributed"
+DP_EPSILON_BUDGET = 6.0        # cumulative-epsilon budget cap (budget_exhausted)
 
 # Secure aggregation (SecAgg+ pairwise masking, step 6).
 SECURE_AGG_ENABLED = True
-
-# Mobile dev-adapter settings. The adapter accepts real phone uploads and can
-# advance a lightweight development round once enough updates are queued.
-MOBILE_AUTO_ADVANCE_MIN_UPDATES = 2
 
 # Evaluation gate thresholds (Pipeline.pdf "Evaluation Parameters").
 GATE_MIN_ACCURACY = 0.88
@@ -116,8 +99,7 @@ RANDOM_SEED = 42
 LOCAL_STORAGE_KEY_ENV = "BSI_LOCAL_KEY"
 
 # --------------------------------------------------------------------------- #
-# Behavioural statistics engine (cloud/statistics.py)
+# Dashboard server
 # --------------------------------------------------------------------------- #
-VENDOR_TOP_N = 12                # top vendors kept per device summary (bounds payload size)
-COHORT_K = 4                     # number of behavioural cohorts (k-means)
-INJECTED_ANOMALY_TAIL = (4, 7)   # sigma-multiple range for synthetic ground-truth anomalies
+DASHBOARD_HOST = os.environ.get("BSI_DASHBOARD_HOST", "127.0.0.1")
+DASHBOARD_PORT = int(os.environ.get("BSI_DASHBOARD_PORT", "5000"))

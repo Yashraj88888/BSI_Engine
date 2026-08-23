@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+
+  "round": {
+    "round_number": 18,
+    "model_version": "v1.0.0",
+    "started_at": "2026-08-17T12:00:00",
+    "completed_at": "2026-08-17T12:04:30",
+    "participants": 20,
+    "gate_passed": true
+  },
+
+  "model_metrics": {
+    "accuracy": 0.9012,
+    "epsilon": 5.98,
+    "delta": 0.00001,
+    "noise_multiplier": 1.2,
+    "clip_norm": 2.0,
+    "secure_aggregation_enabled": true
+  },
+
+  "privacy_metrics": {
+    "epsilon": 5.98,
+    "delta": 0.00001,
+    "rounds_completed": 18,
+    "budget_exhausted": false
+  },
+
+  "device_updates": [
+    {
+      "device_id": "phone-A",
+      "region": "Chennai",
+      "n_examples": 187,
+      "params_sent": 1584,
+      "weight_delta_l2": 0.4123,
+      "bias_delta_l2": 0.0876,
+      "update_l2": 0.4215
+    }
+  ],
+
+  "device_summaries": [
+    {
+      "device_id": "phone-A",
+      "region": "Chennai",
+      "n_transactions": 187,
+      "total_spend": 18432.50,
+      "total_income": 22000.00,
+      "anomaly_count": 3,
+      "recurring_monthly": 8500.00,
+      "forecast_next_30d": 19100.00,
+      "category_totals": { "Food": 3200.00, "Rent": 8500.00 },
+      "hour_histogram": [0,0,0,0,0,0,120,450,380,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      "dow_histogram": [2100,1800,2400,1900,2600,3200,2100],
+      "split_events": [
+        { "peer": "phone-B", "amount": 450.00, "ts": "2026-08-10T19:30:00" }
+      ]
+    }
+  ]
+}

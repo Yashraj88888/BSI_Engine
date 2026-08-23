@@ -1,122 +1,327 @@
-"""Flask app serving the BSI business insights dashboard.
+"""Flask app serving the BSI business insights dashboard and API.
 
-Reads the aggregated, privacy-safe snapshot produced by the cloud aggregator
-(artifacts/dashboard.json or the cloud DB) and serves it to a Chart.js frontend.
-The dashboard only ever shows *aggregated* population-level insights — never an
-individual user's raw transactions (Pipeline.pdf: "aggregated, privacy-safe
-trend dashboard ... never individual-level data").
+Implements the frozen Cloud -> App API contract (Payload B).
+The API layer is decoupled from internal cloud ML objects, loading persisted
+snapshots from disk/DB and projecting them to contract-compliant responses.
 
-Run:  py -m dashboard.app   ->  http://127.0.0.1:5050
-(port configurable via the BSI_DASHBOARD_PORT env var / config.DASHBOARD_PORT)
+Endpoints:
+  GET /                    -> Chart.js dashboard UI
+  GET /api/v1/insights     -> Frozen Cloud -> App payload (Payload B)
+  GET /api/insights        -> Legacy permanent alias to /api/v1/insights
+  GET /api/v1/model        -> Model package metadata
+  GET /api/v1/analytics    -> Extended analytics (includes fleet_summary, round_metrics)
+  GET /api/v1/health       -> Service liveness and data availability
+  GET /api/v2/*            -> 501 Not Implemented
+
+Run:  py -m dashboard.app   ->  http://127.0.0.1:5000
 """
 from __future__ import annotations
 
 import json
 import os
+import sqlite3
+from datetime import datetime
 
 from flask import Flask, jsonify, render_template, request
 
 import config
-from cloud.db import CloudDB
-from cloud.mobile_sync import (
-    MobileSyncError,
-    advance_round,
-    bootstrap_payload,
-    record_summary,
-    record_update,
-    status_payload,
-)
 
 app = Flask(__name__)
 
+# Keys permitted in the frozen Cloud -> App payload (contracts/payload_cloud_to_app.json)
+_INSIGHTS_KEYS = (
+    "schema_version",
+    "generated_at",
+    "model_package",
+    "fleet",
+    "category_breakdown",
+    "time_of_day",
+    "day_of_week",
+    "regions",
+    "graph_metrics",
+    "federated",
+    "federated_exchange",
+)
 
-def _load_payload() -> dict:
+# Extended analytics key set for internal dashboard visualization
+_ANALYTICS_KEYS = _INSIGHTS_KEYS + ("fleet_summary", "round_metrics")
+
+
+def _load_raw() -> dict:
+    """Load raw analytics snapshot with mock-first fallback hierarchy."""
+    # 1. Primary file path
     if os.path.exists(config.DASHBOARD_DATA_PATH):
-        with open(config.DASHBOARD_DATA_PATH, encoding="utf-8") as fh:
-            return json.load(fh)
-    try:
-        db = CloudDB()
-        snap = db.latest_snapshot()
-        db.close()
-        if snap:
-            return snap
-    except Exception:  # noqa: BLE001 - dashboard should still render
-        pass
+        try:
+            with open(config.DASHBOARD_DATA_PATH, encoding="utf-8") as fh:
+                data = json.load(fh)
+                if data:
+                    return data
+        except Exception as e:
+            app.logger.warning("Failed to load dashboard.json: %s", e)
+
+    # 2. SQLite direct read (no dependency on cloud.db.CloudDB)
+    if os.path.exists(config.CLOUD_DB_PATH):
+        try:
+            con = sqlite3.connect(config.CLOUD_DB_PATH)
+            row = con.execute(
+                "SELECT payload FROM snapshots ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            con.close()
+            if row and row[0]:
+                return json.loads(row[0])
+        except Exception as e:
+            app.logger.warning("Failed to load sqlite snapshot: %s", e)
+
+    # 3. Static contract fallback for clean checkouts / mock-first dev
+    contract_mock = os.path.join(
+        config.ROOT_DIR, "contracts", "payload_cloud_to_app.json"
+    )
+    if os.path.exists(contract_mock):
+        try:
+            with open(contract_mock, encoding="utf-8") as fh:
+                return json.load(fh)
+        except Exception as e:
+            app.logger.warning("Failed to load fallback contract: %s", e)
+
     return {}
 
 
-def _load_comparison() -> dict:
-    if os.path.exists(config.COMPARISON_DATA_PATH):
-        with open(config.COMPARISON_DATA_PATH, encoding="utf-8") as fh:
-            return json.load(fh)
-    return {}
+class _ResponseBuilder:
+    """Projects raw snapshot dictionaries to endpoint-specific contract views."""
 
+    def __init__(self, raw: dict):
+        self._raw = raw
+
+    def insights(self) -> dict:
+        return {k: self._raw[k] for k in _INSIGHTS_KEYS if k in self._raw}
+
+    def model(self) -> dict:
+        return self._raw.get("model_package", {})
+
+    def analytics(self) -> dict:
+        return {k: self._raw[k] for k in _ANALYTICS_KEYS if k in self._raw}
+
+    def health(self) -> dict:
+        return {
+            "status": "ok",
+            "schema_version": "1.0",
+            "timestamp": datetime.now().isoformat(timespec="seconds"),
+            "data_available": bool(self._raw),
+        }
+
+
+def _validate_insights_response(d: dict) -> None:
+    if not isinstance(d, dict):
+        raise ValueError("response must be an object")
+
+    for key in ("schema_version", "model_package", "fleet", "category_breakdown",
+                "time_of_day", "day_of_week", "regions", "federated"):
+        if key not in d:
+            raise ValueError(f"missing required contract key: {key!r}")
+
+    if not isinstance(d.get("model_package"), dict):
+        raise ValueError("model_package must be an object")
+    if not isinstance(d.get("fleet"), dict):
+        raise ValueError("fleet must be an object")
+    if not isinstance(d.get("category_breakdown"), list):
+        raise ValueError("category_breakdown must be a list")
+
+    tod = d.get("time_of_day")
+    if not isinstance(tod, list) or len(tod) != 24:
+        raise ValueError("time_of_day must be an array of 24 hourly bins")
+
+    dow = d.get("day_of_week")
+    if not isinstance(dow, list) or len(dow) != 7:
+        raise ValueError("day_of_week must be an array of 7 weekday bins")
+
+    fed = d.get("federated")
+    if not isinstance(fed, dict) or not isinstance(fed.get("rounds"), list):
+        raise ValueError("federated.rounds must be an array")
+
+
+def _validate_model_response(d: dict) -> None:
+    if not isinstance(d, dict):
+        raise ValueError("model package block must be an object")
+    for key in ("model_version", "round_completed", "accuracy",
+                "student_teacher_agreement", "inference_ms",
+                "latency_budget_ms", "meets_latency_budget"):
+        if key not in d:
+            raise ValueError(f"model package missing required field: {key!r}")
+    if not isinstance(d["model_version"], str) or not d["model_version"]:
+        raise ValueError("model_version must be a non-empty string")
+    if not isinstance(d["accuracy"], (int, float)) or not (0.0 <= d["accuracy"] <= 1.0):
+        raise ValueError("accuracy must be a float in [0.0, 1.0]")
+    if not isinstance(d["inference_ms"], (int, float)) or d["inference_ms"] <= 0:
+        raise ValueError("inference_ms must be a positive float")
+
+
+def _validate_analytics_response(d: dict) -> None:
+    if not isinstance(d, dict):
+        raise ValueError("response must be an object")
+    if not isinstance(d.get("fleet_summary"), dict):
+        raise ValueError("analytics response must include a fleet_summary object")
+    if not isinstance(d.get("round_metrics"), dict):
+        raise ValueError("analytics response must include a round_metrics object")
+    fs = d["fleet_summary"]
+    for key in ("accuracy_trend", "budget_health", "gate_pass_rate",
+                "peak_spend_hour", "peak_spend_day", "top_category", "savings_rate"):
+        if key not in fs:
+            raise ValueError(f"fleet_summary missing required field: {key!r}")
+
+
+def _error_response(message: str, code: str, hint: str, status_code: int):
+    """Standardized API error envelope."""
+    return jsonify({
+        "error": message,
+        "code": code,
+        "hint": hint,
+    }), status_code
+
+
+def _require_raw() -> tuple[dict | None, tuple | None]:
+    """Helper to load raw data or return a 404 error response."""
+    raw = _load_raw()
+    if not raw:
+        return None, _error_response(
+            "No data available.",
+            "NO_DATA",
+            "Run `py simulate.py` or generate mock data first.",
+            404,
+        )
+    return raw, None
+
+
+# --------------------------------------------------------------------------- #
+# Web Routes
+# --------------------------------------------------------------------------- #
 
 @app.route("/")
 def index():
     return render_template("index.html")
 
 
-@app.route("/compare")
-def compare():
-    return render_template("compare.html")
+# --------------------------------------------------------------------------- #
+# API v1 Routes
+# --------------------------------------------------------------------------- #
 
+def _serve_insights():
+    raw, err_resp = _require_raw()
+    if err_resp:
+        return err_resp
 
-@app.route("/analytics")
-def analytics():
-    return render_template("analytics.html")
+    projected = _ResponseBuilder(raw).insights()
+    try:
+        _validate_insights_response(projected)
+    except ValueError as err:
+        app.logger.error("Response schema validation failed: %s", err)
+        return _error_response(
+            "Response schema validation failed.",
+            "SCHEMA_VIOLATION",
+            "Underlying data payload is corrupted or incomplete. Re-run pipeline.",
+            500,
+        )
+
+    return jsonify(projected)
 
 
 @app.route("/api/insights")
-def api_insights():
-    payload = _load_payload()
-    if not payload:
-        return jsonify({"error": "No insights yet. Run `py simulate.py` first."}), 404
-    return jsonify(payload)
+def api_insights_legacy():
+    """Legacy route permanently aliased to /api/v1/insights."""
+    return _serve_insights()
 
 
-@app.route("/api/comparison")
-def api_comparison():
-    payload = _load_comparison()
-    if not payload:
-        return jsonify({"error": "No comparison data yet. Run `py simulate.py` first."}), 404
-    return jsonify(payload)
+@app.route("/api/v1/insights")
+def api_insights_v1():
+    """Primary Cloud -> App frozen analytics contract."""
+    return _serve_insights()
 
 
-@app.route("/api/mobile/bootstrap")
-def api_mobile_bootstrap():
-    return jsonify(bootstrap_payload())
+@app.route("/api/v1/model")
+def api_model_v1():
+    """Model package metadata and mobile readiness status."""
+    raw, err_resp = _require_raw()
+    if err_resp:
+        return err_resp
 
-
-@app.route("/api/mobile/status")
-def api_mobile_status():
-    return jsonify(status_payload())
-
-
-@app.route("/api/mobile/update", methods=["POST"])
-def api_mobile_update():
+    model_data = _ResponseBuilder(raw).model()
     try:
-        return jsonify(record_update(request.get_json(force=True)))
-    except MobileSyncError as exc:
-        return jsonify({"error": str(exc)}), 400
+        _validate_model_response(model_data)
+    except ValueError as err:
+        app.logger.error("Model schema validation failed: %s", err)
+        return _error_response(
+            "Model schema validation failed.",
+            "SCHEMA_VIOLATION",
+            "Re-run distillation step.",
+            500,
+        )
+    return jsonify(model_data)
 
 
-@app.route("/api/mobile/summary", methods=["POST"])
-def api_mobile_summary():
+@app.route("/api/v1/analytics")
+def api_analytics_v1():
+    """Extended analytics payload for administrative dashboards."""
+    raw, err_resp = _require_raw()
+    if err_resp:
+        return err_resp
+
+    projected = _ResponseBuilder(raw).analytics()
     try:
-        return jsonify(record_summary(request.get_json(force=True)))
-    except MobileSyncError as exc:
-        return jsonify({"error": str(exc)}), 400
+        _validate_analytics_response(projected)
+    except ValueError as err:
+        app.logger.error("Analytics schema validation failed: %s", err)
+        return _error_response(
+            "Analytics schema validation failed.",
+            "SCHEMA_VIOLATION",
+            "Underlying data payload is corrupted. Re-run pipeline.",
+            500,
+        )
+    return jsonify(projected)
 
 
-@app.route("/api/mobile/round/advance", methods=["POST"])
-def api_mobile_advance_round():
-    body = request.get_json(silent=True) or {}
-    try:
-        return jsonify(advance_round(body.get("min_updates")))
-    except MobileSyncError as exc:
-        return jsonify({"error": str(exc)}), 400
+@app.route("/api/v1/health")
+def api_health():
+    """Service liveness and data availability health check."""
+    raw = _load_raw()
+    return jsonify(_ResponseBuilder(raw).health())
 
+
+# --------------------------------------------------------------------------- #
+# Versioning Guard & Error Handlers
+# --------------------------------------------------------------------------- #
+
+@app.route("/api/v2/", defaults={"path": ""})
+@app.route("/api/v2/<path:path>")
+def api_v2_not_implemented(path):
+    return _error_response(
+        "API v2 is not implemented yet.",
+        "NOT_IMPLEMENTED",
+        "Use /api/v1/insights for the current stable endpoint.",
+        501,
+    )
+
+
+@app.errorhandler(404)
+def handle_404(e):
+    if request.path.startswith("/api/"):
+        return _error_response(
+            "The requested endpoint does not exist.",
+            "NOT_FOUND",
+            "Check available routes at /api/v1/insights or /api/v1/health.",
+            404,
+        )
+    return "Not Found", 404
+
+
+@app.errorhandler(500)
+def handle_500(e):
+    if request.path.startswith("/api/"):
+        return _error_response(
+            "An internal server error occurred.",
+            "INTERNAL_ERROR",
+            "Check server logs for details.",
+            500,
+        )
+    return "Internal Server Error", 500
 
 
 def main():
