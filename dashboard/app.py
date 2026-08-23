@@ -14,10 +14,18 @@ from __future__ import annotations
 import json
 import os
 
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, request
 
 import config
 from cloud.db import CloudDB
+from cloud.mobile_sync import (
+    MobileSyncError,
+    advance_round,
+    bootstrap_payload,
+    record_summary,
+    record_update,
+    status_payload,
+)
 
 app = Flask(__name__)
 
@@ -75,9 +83,44 @@ def api_comparison():
     return jsonify(payload)
 
 
+@app.route("/api/mobile/bootstrap")
+def api_mobile_bootstrap():
+    return jsonify(bootstrap_payload())
+
+
+@app.route("/api/mobile/status")
+def api_mobile_status():
+    return jsonify(status_payload())
+
+
+@app.route("/api/mobile/update", methods=["POST"])
+def api_mobile_update():
+    try:
+        return jsonify(record_update(request.get_json(force=True)))
+    except MobileSyncError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/api/mobile/summary", methods=["POST"])
+def api_mobile_summary():
+    try:
+        return jsonify(record_summary(request.get_json(force=True)))
+    except MobileSyncError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/api/mobile/round/advance", methods=["POST"])
+def api_mobile_advance_round():
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify(advance_round(body.get("min_updates")))
+    except MobileSyncError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
 
 def main():
-    app.run(host="127.0.0.1", port=config.DASHBOARD_PORT, debug=False)
+    app.run(host=config.DASHBOARD_HOST, port=config.DASHBOARD_PORT, debug=False)
 
 
 if __name__ == "__main__":

@@ -18,10 +18,13 @@ ARTIFACT_DIR = os.path.join(ROOT_DIR, "artifacts")
 CLOUD_DB_PATH = os.path.join(ARTIFACT_DIR, "cloud.db")
 DASHBOARD_DATA_PATH = os.path.join(ARTIFACT_DIR, "dashboard.json")
 COMPARISON_DATA_PATH = os.path.join(ARTIFACT_DIR, "comparison.json")
+MOBILE_STATE_PATH = os.path.join(ARTIFACT_DIR, "mobile_state.json")
+MOBILE_SUMMARIES_PATH = os.path.join(ARTIFACT_DIR, "mobile_summaries.json")
 
 # 5000 collides with macOS's AirPlay Receiver (ControlCenter); default to a
 # port that doesn't need that service disabled. Override with BSI_DASHBOARD_PORT.
 DASHBOARD_PORT = int(os.environ.get("BSI_DASHBOARD_PORT", 5050))
+DASHBOARD_HOST = os.environ.get("BSI_DASHBOARD_HOST", "127.0.0.1")
 
 os.makedirs(ARTIFACT_DIR, exist_ok=True)
 
@@ -83,6 +86,10 @@ DP_MODE = "distributed"
 
 # Secure aggregation (SecAgg+ pairwise masking, step 6).
 SECURE_AGG_ENABLED = True
+
+# Mobile dev-adapter settings. The adapter accepts real phone uploads and can
+# advance a lightweight development round once enough updates are queued.
+MOBILE_AUTO_ADVANCE_MIN_UPDATES = 2
 
 # Evaluation gate thresholds (Pipeline.pdf "Evaluation Parameters").
 GATE_MIN_ACCURACY = 0.88

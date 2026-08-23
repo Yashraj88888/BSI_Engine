@@ -335,6 +335,29 @@ py -m dashboard.app
 Both entry points write the aggregated snapshot to `artifacts/dashboard.json`
 (and `artifacts/cloud.db`); the dashboard reads from there.
 
+### Mobile test adapter
+
+The Flask app also exposes a small mobile-facing development adapter so a real
+phone app can integrate without reimplementing the cloud pipeline first.
+
+Routes:
+
+1. `GET /api/mobile/bootstrap`
+2. `GET /api/mobile/status`
+3. `POST /api/mobile/update`
+4. `POST /api/mobile/summary`
+5. `POST /api/mobile/round/advance`
+
+To expose the server to phones on the same Wi-Fi:
+
+```bash
+. .venv/bin/activate
+BSI_DASHBOARD_HOST=0.0.0.0 python -m dashboard.app
+```
+
+See `Mobile_Handoff_Pack.md` for the full handoff brief and
+`examples/generate_mobile_test_vectors.py` for exact parity fixtures.
+
 ---
 
 ## End-to-end worked example — 2 phones from JSON
