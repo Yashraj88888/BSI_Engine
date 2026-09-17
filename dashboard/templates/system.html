@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="grid">
+    <!-- API Health -->
+    <div class="panel col-6">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h3 class="panel-title">API Liveness & Health</h3>
+          <span class="panel-subtitle">/api/v1/health</span>
+          <span class="info-tip">
+            <button class="info-btn" type="button" aria-label="Explanation">i</button>
+            <span class="info-box">
+              <span class="info-title">System Health</span>
+              <span class="info-desc">Monitors API availability and database snapshot status.</span>
+              <span class="info-impact">💡 Ensures downstream integrations rely on fresh, valid data.</span>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div id="healthContent" style="font-family: monospace; font-size: 12px; background: var(--surface-subtle); padding: 12px; border-radius: 8px;">Loading...</div>
+    </div>
+
+    <!-- Model Registry -->
+    <div class="panel col-6">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h3 class="panel-title">Model Package Registry</h3>
+          <span class="panel-subtitle">/api/v1/model</span>
+          <span class="info-tip">
+            <button class="info-btn" type="button" aria-label="Explanation">i</button>
+            <span class="info-box">
+              <span class="info-title">Model Metadata</span>
+              <span class="info-desc">Registry tracking deployed model version, global accuracy, and latency constraints.</span>
+              <span class="info-impact">💡 Audit trail for federated model deployments to edge devices.</span>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div id="modelContent" style="font-family: monospace; font-size: 12px; background: var(--surface-subtle); padding: 12px; border-radius: 8px;">Loading...</div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+    async function fetchSystem() {
+        try {
+            const hRes = await fetch('/api/v1/health');
+            const hData = await hRes.json();
+            document.getElementById('healthContent').innerHTML = JSON.stringify(hData, null, 2).replace(/\n/g, '<br>').replace(/ /g, '&nbsp;');
+            
+            const mRes = await fetch('/api/v1/model');
+            const mData = await mRes.json();
+            document.getElementById('modelContent').innerHTML = JSON.stringify(mData, null, 2).replace(/\n/g, '<br>').replace(/ /g, '&nbsp;');
+        } catch(e) {
+            console.error(e);
+        }
+    }
+    fetchSystem();
+</script>
+{% endblock %}

@@ -203,6 +203,8 @@ def test_output_is_deterministic():
             del mpd["created_at"]
             del mpd["metrics"]["inference_ms"]
             del mpd["metrics"]["meets_latency_budget"]
+            if "evaluation_gates" in p and "distilled_latency_ms" in p["evaluation_gates"]:
+                del p["evaluation_gates"]["distilled_latency_ms"]
 
         assert a == b, "same inputs must produce identical payloads"
 

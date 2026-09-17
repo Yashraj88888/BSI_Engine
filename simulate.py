@@ -103,6 +103,11 @@ def run(n_devices: int | None = None, rounds: int = config.FL_ROUNDS) -> dict:
 
     print("[5/5] CLOUD: graph + distillation + insights + comparison artifact...")
     summaries = [devices[d].cloud_summary() for d in devices]
+    try:
+        with open(config.MOBILE_SUMMARIES_PATH, "w", encoding="utf-8") as fh:
+            json.dump([s.__dict__ for s in summaries], fh, indent=2, sort_keys=True)
+    except Exception:
+        pass
     payload = process_fleet(summaries, server)
 
     _write_comparison(raw_reference, payload, baseline)
@@ -154,8 +159,10 @@ def _write_comparison(raw_reference: dict, payload: dict, baseline: dict) -> Non
 def _print_summary(p: dict, baseline: dict) -> None:
     f = p["fleet"]
     fed = p["federated"]
-    dist = p["distillation"]
-    gates = p["evaluation_gates"]
+    model_pkg = p["model_package"]
+    fleet_summary = p.get("fleet_summary", {})
+    round_metrics = p.get("round_metrics", {})
+    graph_metrics = p.get("graph_metrics", {})
     print("\n" + "=" * 60)
     print("  BSI PIPELINE COMPLETE")
     print("=" * 60)
@@ -169,21 +176,23 @@ def _print_summary(p: dict, baseline: dict) -> None:
     print(f"  Federated accuracy     : {fed['final_accuracy']:.3f} "
           f"(target {fed['accuracy_target']}) "
           f"-> +{(fed['final_accuracy']-baseline['mean_accuracy'])*100:.1f} pp from federation")
-    print(f"  Federated macro-F1     : {fed['macro_f1']:.3f}  "
-          f"(precision {fed['macro_precision']:.3f}, recall {fed['macro_recall']:.3f})")
     print(f"  Privacy budget (eps)   : {fed['cumulative_epsilon']} "
-          f"@ delta={fed['delta']}  [DP_MODE={fed['dp_mode']}]")
-    print(f"  Anomaly detector AUC   : {gates['anomaly_auc']['value']} "
-          f"(target >= {gates['anomaly_auc']['target']}) "
-          f"-> {'PASS' if gates['anomaly_auc']['passed'] else 'REVIEW'}")
-    print(f"  Forecast MAPE (median) : {gates['forecast_mape_pct']['value']}% "
-          f"(target <= {gates['forecast_mape_pct']['target']}%) "
-          f"-> {'PASS' if gates['forecast_mape_pct']['passed'] else 'REVIEW'}")
-    print(f"  Student latency        : {dist['inference_ms']} ms "
-          f"(budget {dist['latency_budget_ms']} ms) "
-          f"-> {'OK' if dist['meets_latency'] else 'OVER'}")
-    print(f"  Group-split volume     : Rs {p['group_split']['total_volume']:,.0f} "
-          f"across {p['group_split']['split_events']} events")
+        f"@ delta={fed['delta']}  [DP_MODE={config.DP_MODE}]")
+    print(f"  Model version          : {model_pkg['model_version']}")
+    print(f"  Teacher/student agree  : {model_pkg['student_teacher_agreement']*100:.1f}%")
+    print(f"  Distilled latency      : {model_pkg['inference_ms']} ms "
+        f"(budget {model_pkg['latency_budget_ms']} ms) "
+        f"-> {'OK' if model_pkg['meets_latency_budget'] else 'OVER'}")
+    print(f"  Fleet summary          : trend={fleet_summary.get('accuracy_trend', 'stable')} "
+        f"budget={fleet_summary.get('budget_health', 'healthy')} "
+        f"gate_rate={fleet_summary.get('gate_pass_rate', 0.0)}")
+    print(f"  Graph volume           : Rs {graph_metrics.get('total_volume', 0.0):,.0f} "
+        f"across {graph_metrics.get('split_events', 0)} events")
+    if round_metrics:
+      print(f"  Round metrics          : valid={round_metrics.get('valid_rounds', 0)}/"
+          f"{round_metrics.get('total_rounds', 0)} "
+          f"final_acc={round_metrics.get('final_accuracy', 0.0)} "
+          f"final_eps={round_metrics.get('final_epsilon', 0.0)}")
     print(f"\n  Dashboard data written : {config.DASHBOARD_DATA_PATH}")
     print(f"  Comparison data written: {config.COMPARISON_DATA_PATH}")
     print("  Launch dashboard       : py -m dashboard.app")

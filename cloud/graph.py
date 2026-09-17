@@ -91,6 +91,134 @@ def _group_split_metrics(g: nx.MultiDiGraph,
     }
 
 
+def _detect_debt_cycles(g: nx.MultiDiGraph) -> dict:
+    """Detect directed debt cycles (A -> B -> C -> A) and calculate netting potential.
+
+    In group split networks, circular debts can be cleared simultaneously via
+    multilateral debt netting without requiring intermediate liquidity.
+    """
+    if g.number_of_nodes() < 2 or g.number_of_edges() < 2:
+        return {"n_cycles": 0, "netting_potential": 0.0, "cycles": []}
+
+    g_simple = nx.DiGraph()
+    for u, v, d in g.edges(data=True):
+        amt = float(d.get("amount", 0.0))
+        if g_simple.has_edge(u, v):
+            g_simple[u][v]["weight"] += amt
+        else:
+            g_simple.add_edge(u, v, weight=amt)
+
+    cycle_rows = []
+    total_netting = 0.0
+    try:
+        for cycle in nx.simple_cycles(g_simple):
+            if len(cycle) < 2:
+                continue
+            weights = [
+                g_simple[cycle[i]][cycle[(i + 1) % len(cycle)]].get("weight", 0.0)
+                for i in range(len(cycle))
+            ]
+            bottleneck = min(weights) if weights else 0.0
+            total_netting += bottleneck
+            hashed_nodes = [hashlib.sha256(n.encode()).hexdigest()[:8] for n in cycle]
+            cycle_rows.append({
+                "length": len(cycle),
+                "nettable_amount": round(bottleneck, 2),
+                "nodes": hashed_nodes,
+            })
+            if len(cycle_rows) >= 20:
+                break
+    except Exception:
+        pass
+
+    cycle_rows.sort(key=lambda c: (-c["nettable_amount"], -c["length"], c["nodes"]))
+
+    return {
+        "n_cycles": len(cycle_rows),
+        "netting_potential": round(total_netting, 2),
+        "cycles": cycle_rows[:10],
+    }
+
+
+def _centrality_hubs(g: nx.MultiDiGraph) -> list[dict]:
+    """Identify key settlement intermediaries and super-payers via betweenness centrality."""
+    if g.number_of_nodes() == 0:
+        return []
+
+    g_simple = nx.DiGraph()
+    for u, v in g.edges():
+        g_simple.add_edge(u, v)
+
+    try:
+        betweenness = nx.betweenness_centrality(g_simple)
+    except Exception:
+        betweenness = {n: 0.0 for n in g.nodes()}
+
+    nodes_sorted = sorted(
+        g.nodes(),
+        key=lambda n: (-betweenness.get(n, 0.0), -g.degree(n), str(n))
+    )[:5]
+
+    hubs = []
+    for n in nodes_sorted:
+        hubs.append({
+            "device": hashlib.sha256(n.encode()).hexdigest()[:8],
+            "betweenness_centrality": round(float(betweenness.get(n, 0.0)), 4),
+            "in_degree": int(g.in_degree(n)),
+            "out_degree": int(g.out_degree(n)),
+            "total_degree": int(g.degree(n)),
+        })
+    return hubs
+
+
+def _export_network_canvas(g: nx.MultiDiGraph, cycle_nodes_set: set[str]) -> dict:
+    """Deterministic node-link topology for interactive HTML5 force-directed graph."""
+    if g.number_of_nodes() == 0:
+        return {"nodes": [], "edges": []}
+
+    # Select top 35 active nodes by degree to keep visualization responsive
+    ranked_nodes = sorted(
+        g.nodes(),
+        key=lambda n: (-g.degree(n), str(n))
+    )[:35]
+    node_set = set(ranked_nodes)
+
+    outflow: dict[str, float] = {}
+    for u, _v, d in g.edges(data=True):
+        outflow[u] = outflow.get(u, 0.0) + float(d.get("amount", 0.0))
+
+    nodes = []
+    for n in sorted(node_set, key=lambda x: str(x)):
+        h = hashlib.sha256(n.encode()).hexdigest()[:8]
+        nodes.append({
+            "id": h,
+            "label": f"Dev {h[:4]}",
+            "in_degree": int(g.in_degree(n)),
+            "out_degree": int(g.out_degree(n)),
+            "settled_amount": round(outflow.get(n, 0.0), 2),
+            "in_cycle": h in cycle_nodes_set,
+        })
+
+    # Aggregated edges between selected nodes
+    edge_map: dict[tuple[str, str], float] = {}
+    for u, v, d in g.edges(data=True):
+        if u in node_set and v in node_set:
+            hu = hashlib.sha256(u.encode()).hexdigest()[:8]
+            hv = hashlib.sha256(v.encode()).hexdigest()[:8]
+            edge_map[(hu, hv)] = edge_map.get((hu, hv), 0.0) + float(d.get("amount", 0.0))
+
+    edges = []
+    for (hu, hv), amt in sorted(edge_map.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        edges.append({
+            "source": hu,
+            "target": hv,
+            "amount": round(amt, 2),
+            "in_cycle": hu in cycle_nodes_set and hv in cycle_nodes_set,
+        })
+
+    return {"nodes": nodes, "edges": edges}
+
+
 def repayment_features(g: nx.MultiDiGraph) -> dict:
     """Population-level repayment/settlement metrics (aggregate, non-identifying
     at the individual level in the dashboard)."""
@@ -100,6 +228,9 @@ def repayment_features(g: nx.MultiDiGraph) -> dict:
             "reciprocity": 0.0, "avg_settlement_days": 0.0,
             "top_settlers": [], "unsettled_ratio": 0.0,
             "group_split": _group_split_metrics(g, []),
+            "debt_cycles": {"n_cycles": 0, "netting_potential": 0.0, "cycles": []},
+            "centrality_hubs": [],
+            "network_canvas": {"nodes": [], "edges": []},
         }
 
     total_volume = sum(d["amount"] for *_e, d in g.edges(data=True))
@@ -130,7 +261,15 @@ def repayment_features(g: nx.MultiDiGraph) -> dict:
     outflow: dict[str, float] = {}
     for u, _v, d in g.edges(data=True):
         outflow[u] = outflow.get(u, 0.0) + d["amount"]
-    top = sorted(outflow.items(), key=lambda kv: -kv[1])[:5]
+    top = sorted(outflow.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
+
+    cycles_data = _detect_debt_cycles(g)
+    cycle_nodes = set()
+    for c in cycles_data["cycles"]:
+        cycle_nodes.update(c["nodes"])
+
+    hubs = _centrality_hubs(g)
+    canvas = _export_network_canvas(g, cycle_nodes)
 
     return {
         "participants": g.number_of_nodes(),
@@ -142,4 +281,8 @@ def repayment_features(g: nx.MultiDiGraph) -> dict:
                          for k, v in top],
         "unsettled_ratio": round(unsettled / n_pairs, 3) if n_pairs else 0.0,
         "group_split": _group_split_metrics(g, _detect_groups(g)),
+        "debt_cycles": cycles_data,
+        "centrality_hubs": hubs,
+        "network_canvas": canvas,
     }
+

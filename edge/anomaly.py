@@ -16,6 +16,9 @@ from scipy.stats import rankdata
 import config
 
 
+import math
+
+
 @dataclass
 class AnomalyFlag:
     index: int
@@ -23,6 +26,8 @@ class AnomalyFlag:
     amount: float
     z: float
     reason: str
+    p_value: float = 0.0
+    severity: str = "ELEVATED"
 
 
 def _robust_z(values: np.ndarray) -> np.ndarray:
@@ -35,6 +40,23 @@ def _robust_z(values: np.ndarray) -> np.ndarray:
             return np.zeros_like(values)
         return (values - values.mean()) / std
     return 0.6745 * (values - med) / mad
+
+
+def _p_value(abs_z: float) -> float:
+    """Two-tailed p-value for normal approximation."""
+    try:
+        return float(math.erfc(abs_z / math.sqrt(2.0)))
+    except Exception:
+        return 0.0
+
+
+def _severity(abs_z: float) -> str:
+    """Industrial severity grading based on sigma distance."""
+    if abs_z >= 6.0:
+        return "CRITICAL"
+    if abs_z >= 4.0:
+        return "ELEVATED"
+    return "LOW"
 
 
 def detect(transactions: list[dict],
@@ -56,11 +78,16 @@ def detect(transactions: list[dict],
         amounts = np.array([t["amount"] for _, t in rows])
         z = _robust_z(amounts)
         for (idx, t), zi in zip(rows, z):
-            if abs(zi) >= z_threshold:
+            abs_z = abs(zi)
+            if abs_z >= z_threshold:
+                pval = _p_value(abs_z)
+                sev = _severity(abs_z)
                 flags.append(
                     AnomalyFlag(
                         index=idx, category=cat, amount=t["amount"], z=float(zi),
-                        reason=f"{t['amount']:.0f} is {zi:+.1f}σ vs typical {cat} spend",
+                        reason=f"{t['amount']:.0f} is {zi:+.1f}σ vs typical {cat} spend ({sev})",
+                        p_value=round(pval, 6),
+                        severity=sev,
                     )
                 )
     return flags

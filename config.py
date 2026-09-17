@@ -16,7 +16,10 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(ROOT_DIR, "data")
 ARTIFACT_DIR = os.path.join(ROOT_DIR, "artifacts")
 CLOUD_DB_PATH = os.path.join(ARTIFACT_DIR, "cloud.db")
+COMPARISON_DATA_PATH = os.path.join(ARTIFACT_DIR, "comparison.json")
 DASHBOARD_DATA_PATH = os.path.join(ARTIFACT_DIR, "dashboard.json")
+MOBILE_STATE_PATH = os.path.join(ARTIFACT_DIR, "mobile_state.json")
+MOBILE_SUMMARIES_PATH = os.path.join(ARTIFACT_DIR, "mobile_summaries.json")
 
 os.makedirs(ARTIFACT_DIR, exist_ok=True)
 
@@ -48,6 +51,9 @@ CHANNELS = ["UPI", "CARD", "NETBANKING", "WALLET", "CASH"]
 # collisions stay rare and each merchant is near-linearly separable.
 VENDOR_HASH_DIM = 128
 
+# Model / contract versioning.
+MODEL_VERSION = "v1.0.0"
+
 # --------------------------------------------------------------------------- #
 # Contract / model versioning (locked interfaces, see contracts/)
 # --------------------------------------------------------------------------- #
@@ -70,6 +76,7 @@ DP_CLIP_NORM = 2.0             # L2 clip on each client delta (step 4)
 DP_NOISE_MULTIPLIER = 1.2      # sigma relative to clip norm (step 7)
 DP_DELTA = 1e-5               # target delta for (eps, delta)
 DP_EPSILON_BUDGET = 6.0        # cumulative-epsilon budget cap (budget_exhausted)
+DP_MODE = "distributed"
 
 # Secure aggregation (SecAgg+ pairwise masking, step 6).
 SECURE_AGG_ENABLED = True
@@ -87,6 +94,12 @@ ANOMALY_Z_THRESHOLD = 3.0      # Z-score cutoff (Technologies.pdf choice)
 RECURRING_MIN_OCCURRENCES = 3  # min repeats to call a payment recurring
 RECURRING_INTERVAL_TOL = 0.35  # allowed CoV of inter-payment gaps
 
+# Behavioural statistics / synthetic data knobs referenced throughout the
+# pipeline.
+VENDOR_TOP_N = 12
+COHORT_K = 4
+INJECTED_ANOMALY_TAIL = (4, 7)
+
 # --------------------------------------------------------------------------- #
 # Simulation
 # --------------------------------------------------------------------------- #
@@ -102,4 +115,7 @@ LOCAL_STORAGE_KEY_ENV = "BSI_LOCAL_KEY"
 # Dashboard server
 # --------------------------------------------------------------------------- #
 DASHBOARD_HOST = os.environ.get("BSI_DASHBOARD_HOST", "127.0.0.1")
-DASHBOARD_PORT = int(os.environ.get("BSI_DASHBOARD_PORT", "5000"))
+DASHBOARD_PORT = int(os.environ.get("BSI_DASHBOARD_PORT", "5050"))
+
+# Mobile dev adapter.
+MOBILE_AUTO_ADVANCE_MIN_UPDATES = 2

@@ -17,7 +17,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 import config
-from cloud import graph, insights
+from cloud import graph, insights, statistics
 from cloud.db import CloudDB
 from cloud.distill import distill, package_to_dict
 
@@ -183,6 +183,15 @@ def process_fleet(summaries: list, fl_server) -> dict:
     # Full distilled model package (weights included) — stored in the DB for a
     # future model-download endpoint; not required by the DB schema validator.
     payload["model_package_data"] = package_to_dict(model_pkg)
+
+    # 3b. Population-level behavioural data science & evaluation gates
+    cum_eps = valid_rounds[-1].epsilon if valid_rounds else 0.0
+    payload["behavioural_statistics"] = statistics.build_behavioural_statistics(
+        summaries, cumulative_eps=cum_eps
+    )
+    payload["evaluation_gates"] = statistics.build_evaluation_gates(
+        valid_rounds, distill_report, summaries
+    )
 
     # 4. Persist to cloud DB (validated — a bad snapshot raises, loudly).
     db = CloudDB(config.CLOUD_DB_PATH)

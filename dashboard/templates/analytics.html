@@ -1,131 +1,346 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>BSI — Behavioural Spend Analytics</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<style>
-  :root{
-    --bg:#0b1020; --panel:#141a2e; --panel2:#1b2340; --line:#26304f;
-    --txt:#e8ecf5; --muted:#8a95b5; --accent:#5b8cff; --good:#3ddc97;
-    --warn:#ffb454; --bad:#ff6b81; --violet:#b07bff;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt)}
-  header{padding:22px 30px;border-bottom:1px solid var(--line);
-    display:flex;justify-content:space-between;align-items:center;
-    background:linear-gradient(90deg,#101736,#0b1020)}
-  header h1{margin:0;font-size:20px;letter-spacing:.3px}
-  header .sub{color:var(--muted);font-size:13px;margin-top:4px}
-  main{padding:24px 30px;max-width:1500px;margin:0 auto}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px}
-  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
-  .kpi .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
-  .kpi .value{font-size:22px;font-weight:700;margin-top:8px}
-  .kpi .value small{font-size:12px;color:var(--muted);font-weight:400}
-  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:18px}
-  .card h3{margin:0 0 4px;font-size:15px;font-weight:600}
-  .card h3 span{color:var(--muted);font-size:12px;font-weight:400;margin-left:8px}
-  .card p.note{color:var(--muted);font-size:12px;margin:6px 0 14px}
-  .col-4{grid-column:span 4}.col-5{grid-column:span 5}.col-6{grid-column:span 6}
-  .col-7{grid-column:span 7}.col-8{grid-column:span 8}.col-12{grid-column:span 12}
-  @media(max-width:1000px){.grid > div{grid-column:span 12 !important}}
-  canvas{max-height:300px}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
-  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.5px}
-  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-  .pill{padding:2px 9px;border-radius:12px;font-size:11px;font-weight:600}
-  .pill.good{background:rgba(61,220,151,.16);color:var(--good)}
-  .pill.bad{background:rgba(255,107,129,.16);color:var(--bad)}
-  .pill.neutral{background:rgba(138,149,181,.16);color:var(--muted)}
-  #err{color:var(--bad);padding:40px;text-align:center;font-size:16px}
-  .foot{color:var(--muted);font-size:12px;margin-top:26px;text-align:center}
-  .cohort{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel2);margin-bottom:10px}
-  .cohort h4{margin:0 0 6px;font-size:14px}
-  .cohort .tag{display:inline-block;background:rgba(91,140,255,.15);color:var(--accent);
-    padding:2px 8px;border-radius:10px;font-size:11px;margin:2px 4px 2px 0}
-  .backlink{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
-</style>
-</head>
-<body>
-<header>
-  <div>
-    <h1>BSI · Behavioural Spend Analytics</h1>
-    <div class="sub">Population-level statistics derived entirely from privacy-safe,
-      on-device aggregates — amount, vendor, timing, frequency and category, traced end to end.</div>
-  </div>
-  <div style="text-align:right">
-    <div class="sub" id="generated">—</div>
-    <a href="/" class="backlink">← Dashboard</a>
-    &nbsp;·&nbsp;
-    <a href="/compare" class="backlink">Original vs Dashboard →</a>
-  </div>
-</header>
+{% extends 'base.html' %}
+{% block content %}
+<div id="content" style="display:none">
 
-<main>
-  <div id="err" style="display:none"></div>
-  <div id="content" style="display:none">
+    <!-- Evaluation Gates -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h3 class="panel-title">Model Evaluation Gates</h3>
+          <span class="panel-subtitle">accuracy, macro-F1, anomaly AUC, forecast MAPE, latency</span>
+          <span class="info-tip">
+            <button class="info-btn" type="button" aria-label="Explanation">i</button>
+            <span class="info-box">
+              <span class="info-title">Model Evaluation Gates</span>
+              <span class="info-desc">Production benchmark thresholds that the federated and distilled models must pass before deployment.</span>
+              <span class="info-impact">💡 Ensures high classification precision and ultra-low latency on edge CPUs.</span>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div class="kpis" id="gateKpis" style="margin-bottom:0"></div>
+    </div>
 
-    <div class="card">
-      <h3>Model Evaluation Gates <span>Pipeline.pdf "Evaluation Parameters" — accuracy, F1, anomaly AUC, forecast MAPE, latency</span></h3>
-      <div class="kpis" id="gateKpis"></div>
+    <!-- Live Counterfactual What-If Simulation Panel -->
+    <div class="sim-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px">
+        <div class="panel-title-wrap">
+          <h3 class="panel-title">Macroeconomic Counterfactual "What-If" Stress-Test</h3>
+          <span class="panel-subtitle">simulate inflation shocks, consumer austerity, and wage compression</span>
+          <span class="info-tip">
+            <button class="info-btn" type="button" aria-label="Explanation">i</button>
+            <span class="info-box">
+              <span class="info-title">Macro Stress Simulation</span>
+              <span class="info-desc">Tests household budget elasticity under adverse macroeconomic conditions in real-time.</span>
+              <span class="info-impact">💡 Models how systemic inflation or wage cuts impact fleet solvency and monthly deficits.</span>
+            </span>
+          </span>
+        </div>
+        <span class="pill good" id="simStatus">LIVE SIMULATOR</span>
+      </div>
+      <p class="note" style="margin:0 0 14px; color:var(--txt-secondary); font-size:11.5px">
+        Adjust macro shock levers below. The server recalculates household budget constraints, consumer austerity elasticity, and fleet solvency transitions.
+      </p>
+      <div class="grid" style="margin-top:10px">
+        <div class="col-4">
+          <div class="sim-slider">
+            <label>
+              <span>Essential Basket Inflation</span>
+              <b id="lblInflation" style="color:var(--accent)">+0.0%</b>
+            </label>
+            <input type="range" id="rngInflation" min="-10" max="25" step="1" value="0" />
+            <div style="font-size:10.5px;color:var(--txt-muted);margin-top:2px">Affects Groceries, Food, Utilities, Rent, Health, Transport</div>
+          </div>
+          <div class="sim-slider">
+            <label>
+              <span>Discretionary Austerity</span>
+              <b id="lblDiscretionary" style="color:var(--accent)">0.0%</b>
+            </label>
+            <input type="range" id="rngDiscretionary" min="-30" max="15" step="1" value="0" />
+            <div style="font-size:10.5px;color:var(--txt-muted);margin-top:2px">Affects Shopping, Entertainment, Misc (Belt-tightening)</div>
+          </div>
+          <div class="sim-slider">
+            <label>
+              <span>Real Income / Wage Shock</span>
+              <b id="lblIncome" style="color:var(--accent)">0.0%</b>
+            </label>
+            <input type="range" id="rngIncome" min="-20" max="10" step="1" value="0" />
+            <div style="font-size:10.5px;color:var(--txt-muted);margin-top:2px">Fleet-wide nominal salary and income adjustment</div>
+          </div>
+        </div>
+        <div class="col-8">
+          <div class="kpis" id="simKpis" style="margin-bottom:0"></div>
+          <div id="simImpactNote" style="margin-top:10px;font-size:11.5px;color:var(--txt-secondary);background:var(--surface-subtle);border:1px solid var(--border);padding:9px 12px;border-radius:8px"></div>
+        </div>
+      </div>
     </div>
 
     <div class="grid">
-      <div class="card col-7">
-        <h3>Category Economics <span>share of wallet, per-device spread, inequality</span></h3>
+      <!-- Category Economics -->
+      <div class="panel col-7">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Category Economics</h3>
+            <span class="panel-subtitle">share of wallet, per-device spread, inequality</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Category Economics</span>
+                <span class="info-desc">Detailed statistical spread of spend per category, including wallet share and Gini dispersion across devices.</span>
+                <span class="info-impact">💡 Shows which categories are universally consumed versus concentrated in high-spending households.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <table id="catTable">
-          <thead><tr><th>Category</th><th class="num">Total</th><th class="num">Share of wallet</th>
-            <th class="num">Mean/device</th><th class="num">Std/device</th>
-            <th class="num">Gini</th><th class="num">Devices using</th></tr></thead>
+          <thead><tr><th>Category</th><th class="num">Total</th><th class="num">Share</th>
+            <th class="num">Mean</th><th class="num">Std</th>
+            <th class="num">Gini</th><th class="num">Devices</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <div class="card col-5">
-        <h3>Category Spend Share</h3>
+      <div class="panel col-5">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Category Spend Share</h3>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Share of Wallet</span>
+                <span class="info-desc">Visual distribution of total fleet expenditure across product and service verticals.</span>
+                <span class="info-impact">💡 Highlights essential spending vs discretionary lifestyle allocation.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <canvas id="catShareChart"></canvas>
       </div>
 
-      <div class="card col-6">
-        <h3>Vendor Leaderboard <span>top merchants by fleet-wide spend</span></h3>
+      <!-- Regional Purchasing Power Parity (PPP) -->
+      <div class="panel col-7">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Regional PPP Price Index</h3>
+            <span class="panel-subtitle">Cost of Living Basket Index (Base = 100.0) &amp; Real Surplus</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Regional PPP Price Index</span>
+                <span class="info-desc">Standardizes essential costs (Groceries, Utilities, Rent, Health, Transport) against national fleet average.</span>
+                <span class="info-impact">💡 Real Discretionary Surplus measures true purchasing power after metro cost discounting.</span>
+              </span>
+            </span>
+          </div>
+        </div>
+        <p class="note">Standardizes essential living costs against national average. <em>Real Surplus</em> reflects true discretionary retention.</p>
+        <table id="pppTable">
+          <thead><tr><th>Region</th><th class="num">PPP Index</th><th class="num">Premium</th>
+            <th class="num">Essential</th><th class="num">Real Surplus</th><th>Tier</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="panel col-5">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Living Cost Index</h3>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Cost of Living Comparison</span>
+                <span class="info-desc">Relative price index across regions (100 = fleet baseline).</span>
+                <span class="info-impact">💡 Values above 100 indicate high-cost metro regions with price premiums.</span>
+              </span>
+            </span>
+          </div>
+        </div>
+        <canvas id="pppChart"></canvas>
+      </div>
+
+      <!-- Category Cross-Price Elasticity & Substitution Matrix -->
+      <div class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Category Elasticity &amp; Substitution</h3>
+            <span class="panel-subtitle">Almost Ideal Demand System (AIDS)</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Demand Elasticity &amp; Substitution</span>
+                <span class="info-desc">Measures how spending trade-offs occur under budget constraints.</span>
+                <span class="info-impact">💡 Negative coefficients indicate budget crowding-out (substitutes); positive indicates co-moving bundles (complements).</span>
+              </span>
+            </span>
+          </div>
+        </div>
+        <p class="note">Negative coefficients indicate <b>budget crowding-out</b> (substitutes); positive indicates <b>co-moving bundles</b> (complements).</p>
+        <div id="elasticityBox"></div>
+      </div>
+
+      <!-- Cashflow Fragility & Liquidity Runway -->
+      <div class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Cashflow Fragility &amp; Runway</h3>
+            <span class="panel-subtitle">Basel III Framework &amp; RBI Guidelines</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Household Liquidity Stress</span>
+                <span class="info-desc">Classifies devices into solvency tiers based on net savings and early-month spend velocity (first 10 days).</span>
+                <span class="info-impact">💡 Identifies households at risk of running out of money before next payday.</span>
+              </span>
+            </span>
+          </div>
+        </div>
+        <p class="note">Categorizes devices into resilience tiers based on savings rate and early-month burn velocity (first 10 days spend ratio).</p>
+        <div class="grid" id="fragilityTiers" style="margin-bottom:12px"></div>
+        <div class="kpis" id="fragilityKpis" style="margin-bottom:0"></div>
+      </div>
+
+      <!-- Vendor Leaderboard -->
+      <div class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Vendor Outlays</h3>
+            <span class="panel-subtitle">top merchants by spend</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Top Merchant Outlets</span>
+                <span class="info-desc">Vendors capturing the largest total share of transactions across all participating devices.</span>
+                <span class="info-impact">💡 Highlights leading consumer merchants in the aggregate economy.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <canvas id="vendorChart"></canvas>
       </div>
-      <div class="card col-6">
-        <h3>Vendor Frequency &amp; Concentration</h3>
-        <div class="kpis" id="vendorKpis" style="margin-bottom:14px"></div>
+      <div class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Market Concentration</h3>
+            <span class="panel-subtitle">vendor frequency &amp; HHI index</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Market Concentration (HHI)</span>
+                <span class="info-desc">Evaluates whether merchant spending is monopolized or distributed across many competing sellers.</span>
+                <span class="info-impact">💡 US DOJ benchmark: HHI &lt; 1,500 means healthy market competition.</span>
+              </span>
+            </span>
+          </div>
+        </div>
+        <div class="kpis" id="vendorKpis" style="margin-bottom:12px"></div>
+        <p class="note" id="hhiStandardNote"></p>
         <table id="vendorFreqTable">
           <thead><tr><th>Vendor</th><th class="num">Transactions</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
 
-      <div class="card col-4">
-        <h3>Transaction Amount Distribution</h3>
+      <!-- Amount Distribution -->
+      <div class="panel col-4">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Ticket Size Percentiles</h3>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Transaction Ticket Sizes</span>
+                <span class="info-desc">Distribution of single transaction sizes from P25 to P90 percentiles.</span>
+                <span class="info-impact">💡 Reveals median purchase size and presence of high-ticket outlier spending.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <div id="amountBox"></div>
       </div>
-      <div class="card col-4">
-        <h3>Timing Patterns <span>when the fleet spends</span></h3>
+      <div class="panel col-4">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Circadian Profiles</h3>
+            <span class="panel-subtitle">when the fleet spends</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Circadian Timing Profiles</span>
+                <span class="info-desc">Breakdown of peak transaction hour, peak weekday, and weekend share of total outlay.</span>
+                <span class="info-impact">💡 Shows temporal consumption rhythms for targeted fraud checks.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <div id="timingBox"></div>
       </div>
-      <div class="card col-4">
-        <h3>Frequency &amp; Recurring Commitments</h3>
+      <div class="panel col-4">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Recurring Commitments</h3>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Subscription &amp; Recurring Spend</span>
+                <span class="info-desc">Average transaction velocity, gaps between purchases, and fixed recurring monthly commitments.</span>
+                <span class="info-impact">💡 Measures non-negotiable monthly cash obligations (rent, EMI, utilities).</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <div id="freqBox"></div>
       </div>
 
-      <div class="card col-5">
-        <h3>Salary-Day Effect <span>top spend days of the month</span></h3>
+      <!-- Salary-Day Effect & Savings Rate -->
+      <div class="panel col-5">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Salary-Day Effect</h3>
+            <span class="panel-subtitle">top spend days of month</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Salary Day Effect</span>
+                <span class="info-desc">Expenditure spikes across calendar dates of the month (e.g. days 1-5).</span>
+                <span class="info-impact">💡 Correlates spending surges with regular payroll distribution schedules.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <canvas id="domChart"></canvas>
       </div>
-      <div class="card col-7">
-        <h3>Savings Rate Distribution <span>(income − spend) / income, across devices</span></h3>
+      <div class="panel col-7">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Savings Rate Distribution</h3>
+            <span class="panel-subtitle">(income − spend) / income percentiles</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Savings Rate Percentiles</span>
+                <span class="info-desc">Percentage of income retained across the fleet from 25th percentile to 90th percentile.</span>
+                <span class="info-impact">💡 Highlights financial safety margins across varying socioeconomic strata.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <canvas id="savingsChart"></canvas>
       </div>
 
-      <div class="card col-12">
-        <h3>Regional Statistics <span>mean spend/device with z-score vs. fleet population (statistically unusual regions first)</span></h3>
+      <!-- Regional Statistics -->
+      <div class="panel col-12">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Regional Statistical Z-Scores</h3>
+            <span class="panel-subtitle">mean spend/device with z-score vs. fleet population (anomalies first)</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Regional Statistical Z-Scores</span>
+                <span class="info-desc">Standard deviation deviations of regional mean expenditure from the national baseline.</span>
+                <span class="info-impact">💡 Flags statistically anomalous geographic spending patterns.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <table id="regionStatTable">
           <thead><tr><th>Region</th><th class="num">Devices</th><th class="num">Mean spend</th>
             <th class="num">Std spend</th><th class="num">Z-score</th><th>Signal</th></tr></thead>
@@ -133,188 +348,615 @@
         </table>
       </div>
 
-      <div class="card col-6">
-        <h3>Category Correlation <span>which spending habits co-occur (Pearson, device-level)</span></h3>
+      <!-- Category Correlation & Gini Inequality -->
+      <div class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Category Correlation</h3>
+            <span class="panel-subtitle">Pearson correlation across category shares</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Inter-Category Correlations</span>
+                <span class="info-desc">Pearson correlation coefficients between category spending shares across users.</span>
+                <span class="info-impact">💡 Discovers natural lifestyle pairings (e.g. food delivery &amp; entertainment).</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <div id="corrBox"></div>
       </div>
-      <div class="card col-6">
-        <h3>Spend / Income Inequality <span>Gini coefficient across devices</span></h3>
+      <div class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Spend / Income Inequality (Gini)</h3>
+            <span class="panel-subtitle">UN &amp; World Bank standards</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Gini Inequality Benchmarks</span>
+                <span class="info-desc">Measures how evenly total spend and income are shared across the sample population.</span>
+                <span class="info-impact">💡 UN benchmark: Gini &lt; 0.40 denotes low inequality; &gt; 0.50 denotes high disparity.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <div id="giniBox"></div>
+        <p class="note" id="giniStandardNote"></p>
       </div>
 
-      <div class="card col-12">
-        <h3>Behavioural Cohorts <span>k-means over each device's category-share vector — data-driven spending personas</span></h3>
+      <!-- Behavioural Cohorts -->
+      <div class="panel col-12">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Behavioural Cohorts</h3>
+            <span class="panel-subtitle">k-means clustering over z-scored discretionary shares — spending personas</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Behavioural Personas</span>
+                <span class="info-desc">Unsupervised machine learning clusters devices into spending archetype personas.</span>
+                <span class="info-impact">💡 Allows demographic personalization while preserving individual anonymity.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <div id="cohortBox"></div>
       </div>
     </div>
 
-    <div class="foot">Every statistic above is computed from on-device aggregates
-      (totals, histograms, distribution summaries) — no individual transaction ever
-      leaves a phone.</div>
+    <div class="foot">
+      Every statistic above is computed strictly from on-device aggregates (totals, histograms, distribution percentiles, DP-noised weight deltas) — no individual transaction row ever leaves a phone.<br />
+      Industrial and scientific benchmarks derived from US DOJ/FTC Horizontal Merger Guidelines (HHI), United Nations Development Programme (Gini Inequality), Basel Committee on Banking Supervision (LCR Runway), and Dwork &amp; Roth (Differential Privacy).
+    </div>
   </div>
-</main>
+<div class='grid' style='margin-top:16px'>
+<div class="panel col-6" id="card-split">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h3 class="panel-title">Peer Settlement Network</h3>
+          <span class="panel-subtitle">graph &amp; debt cycles</span>
+          <span class="info-tip">
+            <button class="info-btn" type="button" aria-label="Explanation">i</button>
+            <span class="info-box">
+              <span class="info-title">Peer Settlement Network</span>
+              <span class="info-desc">Analyzes shared bills and money owed among peer groups. Discovers circular debt loops.</span>
+              <span class="info-impact">💡 Enables multilateral netting so circular debts cancel without cash transfers.</span>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div id="split-error" class="section-error"></div>
+      <div id="split-skeleton" class="skeleton small"></div>
+      <div id="split-body" style="display:none">
+        <div id="splitStats"></div>
+        <div id="debtNettingBanner" style="margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--warn-soft);border:1px solid rgba(217,119,6,.2);font-size:11.5px;display:none;color:var(--warn)"></div>
+        <div style="margin-top:10px">
+          <canvas id="peerCanvas" width="600" height="230" style="width:100%;height:230px;background:#fafbfc;border-radius:8px;border:1px solid var(--border-light);display:none"></canvas>
+          <div id="peerCanvasCaption" style="font-size:10.5px;color:var(--txt-muted);margin-top:4px;text-align:right;display:none">● Node size: activity · Directed arrows: payment flow · <span style="color:#d97706;font-weight:600">★ Amber loop: circular debt cycle</span></div>
+        </div>
+        <div id="groupSplitGroups" style="margin-top:12px;border-top:1px solid var(--border-light);padding-top:10px"></div>
+        <table id="settlerTable" style="margin-top:10px">
+          <thead><tr><th>Top settler</th><th class="num">Settled amount</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+</div>
 
+{% endblock %}
+{% block extra_scripts %}
 <script>
 const INR = n => 'Rs ' + Math.round(n).toLocaleString('en-IN');
-const C = {accent:'#5b8cff',good:'#3ddc97',warn:'#ffb454',bad:'#ff6b81',violet:'#b07bff',muted:'#8a95b5'};
-const PALETTE = ['#5b8cff','#3ddc97','#ffb454','#ff6b81','#b07bff','#4dd0e1',
-  '#f06292','#9ccc65','#ffd54f','#7986cb','#a1887f'];
-Chart.defaults.color = '#8a95b5';
-Chart.defaults.borderColor = '#26304f';
-Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
+const C = {
+  accent: '#2563eb',
+  teal: '#0d9488',
+  good: '#059669',
+  warn: '#d97706',
+  bad: '#e11d48',
+  muted: '#94a3b8'
+};
+const PALETTE = [
+  '#3b82f6', '#0d9488', '#6366f1', '#10b981', '#f59e0b',
+  '#ec4899', '#8b5cf6', '#06b6d4', '#64748b', '#84cc16'
+];
 
-function kpi(label, value, sub){
-  return `<div class="kpi"><div class="label">${label}</div>
-    <div class="value">${value}${sub?` <small>${sub}</small>`:''}</div></div>`;
+Chart.defaults.color = '#64748b';
+Chart.defaults.borderColor = '#f1f5f9';
+Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.plugins.tooltip.backgroundColor = '#ffffff';
+Chart.defaults.plugins.tooltip.titleColor = '#0f172a';
+Chart.defaults.plugins.tooltip.bodyColor = '#475569';
+Chart.defaults.plugins.tooltip.borderColor = '#e2e8f0';
+Chart.defaults.plugins.tooltip.borderWidth = 1;
+Chart.defaults.plugins.tooltip.padding = 8;
+Chart.defaults.plugins.tooltip.boxPadding = 4;
+Chart.defaults.plugins.tooltip.usePointStyle = true;
+
+const KPI_META = {
+  'Accuracy': {
+    title: 'Model Categorization Accuracy',
+    desc: 'Percentage of test purchases classified correctly by the federated model.',
+    impact: 'Target ≥88.0%. Ensures transaction records are tagged cleanly.'
+  },
+  'Macro F1': {
+    title: 'Macro-Averaged F1 Score',
+    desc: 'Balanced harmonic mean of precision and recall evaluated across all expense categories.',
+    impact: 'Ensures rare spend categories are not ignored in favor of common ones.'
+  },
+  'Anomaly AUC': {
+    title: 'Anomaly ROC-AUC',
+    desc: 'Area under the ROC curve measuring how effectively abnormal transactions are separated from typical spends.',
+    impact: 'Target ≥0.75. Guarantees dependable fraud and budget spike detection.'
+  },
+  'Forecast MAPE': {
+    title: 'Spend Forecast Error (MAPE)',
+    desc: 'Mean Absolute Percentage Error between projected next-month outlay and actual spend.',
+    impact: 'Target ≤15.0%. Lower error allows accurate cashflow and liquidity planning.'
+  },
+  'Distilled Latency': {
+    title: 'Distilled CPU Latency',
+    desc: 'Average time required to classify a single transaction on a local mobile phone CPU.',
+    impact: 'Target ≤500ms. Guarantees instant tagging with negligible battery drain.'
+  },
+  'Simulated Spend': {
+    title: 'Projected Fleet Outlay',
+    desc: 'Recalculated total spending after applying inflation, discretionary cuts, and wage shocks.',
+    impact: 'Demonstrates macro scenario impact on total consumption.'
+  },
+  'Simulated Savings': {
+    title: 'Projected Fleet Savings',
+    desc: 'Net liquidity surplus remaining after simulated price and income shocks.',
+    impact: 'Gauges whether households retain an emergency cushion under stress.'
+  },
+  'Fleet Savings Rate': {
+    title: 'Stressed Savings Rate',
+    desc: 'Simulated percentage of disposable income saved across all households.',
+    impact: 'A drop below 10% signals broad household economic stress.'
+  },
+  'Deficit Insolvent Devices': {
+    title: 'Insolvent / Deficit Households',
+    desc: 'Count of devices where monthly expenditure strictly exceeds incoming salary or credits.',
+    impact: 'Crucial credit risk metric for early warning and debt distress intervention.'
+  },
+  'Median Runway Days': {
+    title: 'Median Liquidity Runway',
+    desc: 'Estimated days of survival without new income based on current savings and average daily burn.',
+    impact: 'Basel III stress indicator for household balance sheet endurance.'
+  },
+  'Early-Month Burn Velocity': {
+    title: 'Early Month Burn Velocity',
+    desc: 'Proportion of monthly budget spent in the first 10 days following paycheck deposit.',
+    impact: 'Values >40% indicate front-loaded spending and paycheck-to-paycheck fragility.'
+  },
+  'Regulatory Framework': {
+    title: 'Banking Standard Applied',
+    desc: 'Basel III Liquidity Coverage Ratio (LCR) adapted for consumer household balance sheets.',
+    impact: 'Translates corporate tier-1 capital principles into retail financial wellness.'
+  },
+  'Concentration (HHI)': {
+    title: 'Merchant Market Concentration (HHI)',
+    desc: 'Herfindahl-Hirschman Index (0-10,000) measuring vendor market dominance across the fleet.',
+    impact: 'US DOJ standard: <1,500 = unconcentrated (competitive), >2,500 = highly concentrated.'
+  },
+  'Unique vendors seen': {
+    title: 'Observed Merchant Outlets',
+    desc: 'Total count of distinct merchants, UPI payees, and vendor entities recorded in the fleet.',
+    impact: 'Reflects merchant diversity and ecosystem breadth.'
+  },
+  'Spend Gini': {
+    title: 'Spending Inequality (Gini)',
+    desc: 'World Bank & UN standard measure of spending distribution inequality (0 = equal, 1 = concentrated).',
+    impact: 'Scores under 0.40 indicate a balanced middle class with broad purchasing access.'
+  },
+  'Income Gini': {
+    title: 'Income Inequality (Gini)',
+    desc: 'Concentration of reported incomes across participating edge devices.',
+    impact: 'Benchmarks the underlying socioeconomic diversity of the device fleet.'
+  }
+};
+
+function kpi(label, value, sub) {
+  const meta = KPI_META[label] || {
+    title: label,
+    desc: 'Econometric telemetry metric evaluated across the fleet.',
+    impact: 'Provides data-driven insight into consumer financial dynamics.'
+  };
+
+  return `
+    <div class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">${label}</span>
+        <span class="info-tip align-right">
+          <button class="info-btn" type="button" aria-label="Explanation">i</button>
+          <span class="info-box">
+            <span class="info-title">${meta.title}</span>
+            <span class="info-desc">${meta.desc}</span>
+            <span class="info-impact">💡 ${meta.impact}</span>
+          </span>
+        </span>
+      </div>
+      <div class="kpi-val">${value}${sub ? ` <small>${sub}</small>` : ''}</div>
+    </div>`;
 }
-function pill(ok, textOk, textBad){
+
+function pill(ok, textOk, textBad) {
   if (ok === null || ok === undefined) return `<span class="pill neutral">N/A</span>`;
-  return `<span class="pill ${ok?'good':'bad'}">${ok ? (textOk||'PASS') : (textBad||'REVIEW')}</span>`;
+  return `<span class="pill ${ok ? 'good' : 'bad'}">${ok ? (textOk || 'PASS') : (textBad || 'REVIEW')}</span>`;
 }
 
-fetch('/api/insights').then(r=>{
-  if(!r.ok) return r.json().then(j=>{throw new Error(j.error||'No data')});
+fetch('/api/v1/analytics').then(r => {
+  if (!r.ok) return r.json().then(j => { throw new Error(j.error || 'No data'); });
   return r.json();
-}).then(render).catch(e=>{
-  document.getElementById('err').style.display='block';
-  document.getElementById('err').textContent = e.message +
-    '  —  run `py simulate.py` then refresh.';
+}).then(render).catch(e => {
+  (document.getElementById('err') || {}).style.display = 'block';
+  if(document.getElementById('err')) document.getElementById('err').textContent = e.message + ' — run `py simulate.py` then refresh.';
 });
 
-function render(d){
-  document.getElementById('content').style.display='block';
-  document.getElementById('generated').textContent = 'Generated ' + (d.generated_at||'');
+function render(d) {
+  (document.getElementById('content') || {}).style.display = 'block';
+  if(document.getElementById('generated')) document.getElementById('generated').textContent = 'Updated ' + (d.generated_at || '');
   const st = d.behavioural_statistics || {};
   const gates = d.evaluation_gates || {};
 
-  // ---- Evaluation gates ----
-  document.getElementById('gateKpis').innerHTML =
-    kpi('Accuracy', (gates.accuracy.value*100).toFixed(1)+'%',
-        pill(gates.accuracy.passed) + ` ≥${(gates.accuracy.target*100)}%`) +
-    kpi('Macro F1', gates.macro_f1.value.toFixed(3), 'federated confusion-matrix') +
-    kpi('Anomaly AUC', gates.anomaly_auc.value!=null ? gates.anomaly_auc.value.toFixed(3) : 'N/A',
-        pill(gates.anomaly_auc.passed) + ` ≥${gates.anomaly_auc.target}`) +
-    kpi('Forecast MAPE', gates.forecast_mape_pct.value+'%',
-        pill(gates.forecast_mape_pct.passed) + ` ≤${gates.forecast_mape_pct.target}%`) +
-    kpi('Distilled latency', gates.distilled_latency_ms.value+' ms',
-        pill(gates.distilled_latency_ms.passed) + ` ≤${gates.distilled_latency_ms.target}ms`);
+  // Evaluation gates
+  if (gates.accuracy) {
+    const f1Val = gates.macro_f1 && gates.macro_f1.value != null ? gates.macro_f1.value.toFixed(3) : '—';
+    const f1Sub = gates.macro_f1 && gates.macro_f1.target != null ? pill(gates.macro_f1.passed) + ` ≥${gates.macro_f1.target}` : '';
+    const aucVal = gates.anomaly_auc && gates.anomaly_auc.value != null ? gates.anomaly_auc.value.toFixed(3) : 'N/A';
+    const aucSub = gates.anomaly_auc && gates.anomaly_auc.target != null ? pill(gates.anomaly_auc.passed) + ` ≥${gates.anomaly_auc.target}` : 'N/A';
+    const mapeVal = gates.forecast_mape_pct && gates.forecast_mape_pct.value != null ? gates.forecast_mape_pct.value + '%' : '—';
+    const mapeSub = gates.forecast_mape_pct && gates.forecast_mape_pct.target != null ? pill(gates.forecast_mape_pct.passed) + ` ≤${gates.forecast_mape_pct.target}%` : '';
+    const latVal = gates.distilled_latency_ms && gates.distilled_latency_ms.value != null ? gates.distilled_latency_ms.value + ' ms' : '—';
+    const latSub = gates.distilled_latency_ms && gates.distilled_latency_ms.target != null ? pill(gates.distilled_latency_ms.passed) + ` ≤${gates.distilled_latency_ms.target}ms` : '';
 
-  // ---- Category economics ----
+    if(document.getElementById('gateKpis')) document.getElementById('gateKpis').innerHTML =
+      kpi('Accuracy', (gates.accuracy.value * 100).toFixed(1) + '%',
+          pill(gates.accuracy.passed) + ` ≥${(gates.accuracy.target * 100)}%`) +
+      kpi('Macro F1', f1Val, f1Sub) +
+      kpi('Anomaly AUC', aucVal, aucSub) +
+      kpi('Forecast MAPE', mapeVal, mapeSub) +
+      kpi('Distilled Latency', latVal, latSub);
+  }
+
+  // Category economics
   const cats = st.category_statistics || [];
-  document.querySelector('#catTable tbody').innerHTML = cats.map(c=>`<tr>
-    <td>${c.category}</td><td class="num">${INR(c.total)}</td>
+  document.querySelector('#catTable tbody').innerHTML = cats.map(c => `<tr>
+    <td><b>${c.category}</b></td><td class="num">${INR(c.total)}</td>
     <td class="num">${c.share_of_wallet_pct}%</td>
     <td class="num">${INR(c.mean_per_device)}</td><td class="num">${INR(c.std_across_devices)}</td>
     <td class="num">${c.gini_across_devices}</td><td class="num">${c.devices_using}</td></tr>`).join('');
-  new Chart(catShareChart,{type:'doughnut',
-    data:{labels:cats.map(c=>c.category), datasets:[{data:cats.map(c=>c.total),
-      backgroundColor:PALETTE,borderColor:'#141a2e',borderWidth:2}]},
-    options:{plugins:{legend:{position:'right',labels:{boxWidth:12,padding:8}}}}});
 
-  // ---- Vendor leaderboard ----
-  const vl = st.vendor_leaderboard || {top_by_spend:[],top_by_frequency:[]};
-  new Chart(vendorChart,{type:'bar',
-    data:{labels:vl.top_by_spend.map(v=>v.vendor),
-      datasets:[{label:'Spend',data:vl.top_by_spend.map(v=>v.amount),
-        backgroundColor:C.accent,borderRadius:4}]},
-    options:{indexAxis:'y',plugins:{legend:{display:false}},
-      scales:{x:{ticks:{callback:v=>INR(v)}}}}});
-  document.getElementById('vendorKpis').innerHTML =
-    kpi('Concentration (HHI)', vl.concentration_hhi, '0-10000') +
+  new Chart(document.getElementById('catShareChart'), {
+    type: 'doughnut',
+    data: {
+      labels: cats.map(c => c.category),
+      datasets: [{
+        data: cats.map(c => c.total),
+        backgroundColor: PALETTE,
+        borderColor: '#ffffff',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      cutout: '66%',
+      plugins: {
+        legend: { position: 'right', labels: { boxWidth: 8, padding: 8, font: { size: 10.5 } } }
+      }
+    }
+  });
+
+  // Regional PPP
+  const pppList = st.regional_ppp || [];
+  document.querySelector('#pppTable tbody').innerHTML = pppList.map(r => {
+    const tierPill = r.ppp_price_index > 110 ? `<span class="pill bad">HIGH COST</span>`
+                   : r.ppp_price_index >= 95 ? `<span class="pill warn">MODERATE</span>`
+                   : `<span class="pill good">AFFORDABLE</span>`;
+    return `<tr><td><b>${r.region}</b></td><td class="num"><b>${r.ppp_price_index}</b></td>
+      <td class="num">${r.living_cost_premium_pct >= 0 ? '+' : ''}${r.living_cost_premium_pct}%</td>
+      <td class="num">${INR(r.mean_essential_spend)}</td>
+      <td class="num"><b>${INR(r.real_purchasing_power_surplus)}</b></td>
+      <td>${tierPill}</td></tr>`;
+  }).join('');
+
+  new Chart(document.getElementById('pppChart'), {
+    type: 'bar',
+    data: {
+      labels: pppList.map(r => r.region),
+      datasets: [{
+        label: 'PPP Price Index',
+        data: pppList.map(r => r.ppp_price_index),
+        backgroundColor: '#3b82f6',
+        borderRadius: 3
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      scales: {
+        x: { min: 70, max: 140, grid: { color: '#f1f5f9' }, ticks: { callback: v => v } },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+
+  // Category Cross-Price Elasticity
+  const elast = st.cross_price_elasticity || { top_substitutes: [], top_complements: [] };
+  let elastHtml = `<div style="margin-bottom:6px;font-size:11px;font-weight:600;color:var(--txt-muted);text-transform:uppercase;letter-spacing:0.05em">Top Cross-Category Substitution Trade-offs:</div>`;
+  if (elast.top_substitutes.length > 0) {
+    elastHtml += elast.top_substitutes.map(p => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-light);font-size:12px">
+        <span><b>${p.category_a}</b> ↔ <b>${p.category_b}</b></span>
+        <span><span class="pill subst">Substitute (${p.elasticity_coef})</span></span>
+      </div>`).join('');
+  } else {
+    elastHtml += `<div class="note">No strong substitutes detected.</div>`;
+  }
+  elastHtml += `<div style="margin:12px 0 5px;font-size:11px;font-weight:600;color:var(--txt-muted);text-transform:uppercase;letter-spacing:0.05em">Top Complementary Co-Moving Baskets:</div>`;
+  if (elast.top_complements.length > 0) {
+    elastHtml += elast.top_complements.map(p => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-light);font-size:12px">
+        <span><b>${p.category_a}</b> ↔ <b>${p.category_b}</b></span>
+        <span><span class="pill compl">Complement (+${p.elasticity_coef})</span></span>
+      </div>`).join('');
+  } else {
+    elastHtml += `<div class="note">No strong complements detected.</div>`;
+  }
+  if(document.getElementById('elasticityBox')) document.getElementById('elasticityBox').innerHTML = elastHtml;
+
+  // Cashflow Fragility
+  const cf = st.cashflow_fragility || { tier_counts: {}, tier_percentages: {} };
+  const tc = cf.tier_counts || {};
+  const tpct = cf.tier_percentages || {};
+  if(document.getElementById('fragilityTiers')) document.getElementById('fragilityTiers').innerHTML = `
+    <div class="tier-card col-3" style="border-color:rgba(5,150,105,0.25)">
+      <div class="tier-title" style="color:var(--good)">Resilient</div>
+      <div class="tier-val" style="color:var(--good)">${tc.Resilient || 0}</div>
+      <div class="tier-pct">${tpct.Resilient || 0}% of fleet</div>
+    </div>
+    <div class="tier-card col-3" style="border-color:rgba(37,99,235,0.25)">
+      <div class="tier-title" style="color:var(--accent)">Moderate</div>
+      <div class="tier-val" style="color:var(--accent)">${tc.Moderate || 0}</div>
+      <div class="tier-pct">${tpct.Moderate || 0}% of fleet</div>
+    </div>
+    <div class="tier-card col-3" style="border-color:rgba(217,119,6,0.25)">
+      <div class="tier-title" style="color:var(--warn)">Vulnerable</div>
+      <div class="tier-val" style="color:var(--warn)">${tc.Vulnerable || 0}</div>
+      <div class="tier-pct">${tpct.Vulnerable || 0}% of fleet</div>
+    </div>
+    <div class="tier-card col-3" style="border-color:rgba(225,29,72,0.25)">
+      <div class="tier-title" style="color:var(--bad)">Critical Deficit</div>
+      <div class="tier-val" style="color:var(--bad)">${tc.Critical || 0}</div>
+      <div class="tier-pct">${tpct.Critical || 0}% of fleet</div>
+    </div>`;
+
+  if(document.getElementById('fragilityKpis')) document.getElementById('fragilityKpis').innerHTML =
+    kpi('Median Runway Days', (cf.median_runway_days || 0) + ' days', 'liquidity buffer') +
+    kpi('Early-Month Burn Velocity', (cf.mean_early_burn_velocity_pct || 0) + '%', 'first 10 days spend') +
+    kpi('Regulatory Framework', 'Basel III', 'Household LCR');
+
+  // Vendor leaderboard
+  const vl = st.vendor_leaderboard || { top_by_spend: [], top_by_frequency: [] };
+  new Chart(document.getElementById('vendorChart'), {
+    type: 'bar',
+    data: {
+      labels: vl.top_by_spend.map(v => v.vendor),
+      datasets: [{
+        label: 'Spend',
+        data: vl.top_by_spend.map(v => v.amount),
+        backgroundColor: '#3b82f6',
+        borderRadius: 3
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#f1f5f9' }, ticks: { callback: v => INR(v) } },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+
+  if(document.getElementById('vendorKpis')) document.getElementById('vendorKpis').innerHTML =
+    kpi('Concentration (HHI)', vl.concentration_hhi, '0-10,000 scale') +
     kpi('Unique vendors seen', vl.n_unique_vendors_observed);
-  document.querySelector('#vendorFreqTable tbody').innerHTML =
-    vl.top_by_frequency.map(v=>`<tr><td>${v.vendor}</td><td class="num">${v.count}</td></tr>`).join('');
 
-  // ---- Amount distribution ----
+  document.querySelector('#vendorFreqTable tbody').innerHTML =
+    vl.top_by_frequency.map(v => `<tr><td><b>${v.vendor}</b></td><td class="num">${v.count}</td></tr>`).join('');
+
+  const bench = st.benchmark_standards || {};
+  if (bench.hhi) {
+    if(document.getElementById('hhiStandardNote')) document.getElementById('hhiStandardNote').innerHTML =
+      `<strong>US DOJ / FTC Standard:</strong> Status: <span class="pill ${bench.hhi.status === 'PASS' ? 'good' : 'warn'}">${bench.hhi.status}</span> — ${bench.hhi.interpretation}`;
+  }
+
+  // Amount distribution
   const amt = st.amount_distribution || {};
-  document.getElementById('amountBox').innerHTML =
-    `<div class="kpi" style="margin-bottom:10px"><div class="label">Fleet weighted mean / txn</div>
-       <div class="value">${INR(amt.fleet_weighted_mean_txn||0)}</div></div>
-     <table><thead><tr><th>Percentile</th><th class="num">Device mean</th><th class="num">Device median</th></tr></thead>
+  if(document.getElementById('amountBox')) document.getElementById('amountBox').innerHTML =
+    `<div class="kpi-card" style="margin-bottom:8px">
+       <div class="kpi-head"><span class="kpi-label">Fleet weighted mean</span></div>
+       <div class="kpi-val">${INR(amt.fleet_weighted_mean_txn || 0)}</div>
+     </div>
+     <table><thead><tr><th>Percentile</th><th class="num">Mean</th><th class="num">Median</th></tr></thead>
        <tbody>
-        ${['p25','p50','p75','p90'].map(p=>`<tr><td>${p.toUpperCase()}</td>
-          <td class="num">${INR((amt.device_mean_txn_percentiles||{})[p]||0)}</td>
-          <td class="num">${INR((amt.device_median_txn_percentiles||{})[p]||0)}</td></tr>`).join('')}
+        ${['p25', 'p50', 'p75', 'p90'].map(p => `<tr><td><b>${p.toUpperCase()}</b></td>
+          <td class="num">${INR((amt.device_mean_txn_percentiles || {})[p] || 0)}</td>
+          <td class="num">${INR((amt.device_median_txn_percentiles || {})[p] || 0)}</td></tr>`).join('')}
        </tbody></table>`;
 
-  // ---- Timing patterns ----
+  // Timing patterns
   const tp = st.timing_patterns || {};
-  document.getElementById('timingBox').innerHTML =
-    `<div class="kpi" style="margin-bottom:10px"><div class="label">Peak spending hour</div>
-       <div class="value">${tp.peak_hour}:00 <small>${INR(tp.peak_hour_amount||0)}</small></div></div>
-     <div class="kpi" style="margin-bottom:10px"><div class="label">Peak weekday</div>
-       <div class="value">${tp.peak_weekday}</div></div>
-     <div class="kpi"><div class="label">Weekend share of spend</div>
-       <div class="value">${tp.weekend_share_pct}%</div></div>`;
+  if(document.getElementById('timingBox')) document.getElementById('timingBox').innerHTML =
+    `<div class="kpi-card" style="margin-bottom:8px">
+       <div class="kpi-head"><span class="kpi-label">Peak spending hour</span></div>
+       <div class="kpi-val">${tp.peak_hour}:00 <small>${INR(tp.peak_hour_amount || 0)}</small></div>
+     </div>
+     <div class="kpi-card" style="margin-bottom:8px">
+       <div class="kpi-head"><span class="kpi-label">Peak weekday</span></div>
+       <div class="kpi-val">${tp.peak_weekday}</div>
+     </div>
+     <div class="kpi-card">
+       <div class="kpi-head"><span class="kpi-label">Weekend share</span></div>
+       <div class="kpi-val">${tp.weekend_share_pct}%</div>
+     </div>`;
 
-  // ---- Frequency patterns ----
+  // Frequency patterns
   const fp = st.frequency_patterns || {};
-  document.getElementById('freqBox').innerHTML =
-    `<div class="kpi" style="margin-bottom:10px"><div class="label">Avg transactions / device</div>
-       <div class="value">${fp.avg_transactions_per_device}</div></div>
-     <div class="kpi" style="margin-bottom:10px"><div class="label">Avg gap between spends</div>
-       <div class="value">${fp.avg_inter_txn_gap_days} <small>days</small></div></div>
-     <div class="kpi"><div class="label">Recurring share of income</div>
-       <div class="value">${fp.recurring_share_of_income_pct}% <small>Rs ${Math.round(fp.avg_recurring_monthly||0).toLocaleString('en-IN')}/mo avg</small></div></div>`;
+  if(document.getElementById('freqBox')) document.getElementById('freqBox').innerHTML =
+    `<div class="kpi-card" style="margin-bottom:8px">
+       <div class="kpi-head"><span class="kpi-label">Avg transactions</span></div>
+       <div class="kpi-val">${fp.avg_transactions_per_device} <small>/ device</small></div>
+     </div>
+     <div class="kpi-card" style="margin-bottom:8px">
+       <div class="kpi-head"><span class="kpi-label">Avg spend interval</span></div>
+       <div class="kpi-val">${fp.avg_inter_txn_gap_days} <small>days</small></div>
+     </div>
+     <div class="kpi-card">
+       <div class="kpi-head"><span class="kpi-label">Recurring commitments</span></div>
+       <div class="kpi-val">${fp.recurring_share_of_income_pct}% <small>Rs ${Math.round(fp.avg_recurring_monthly || 0).toLocaleString('en-IN')}/mo</small></div>
+     </div>`;
 
-  // ---- Salary-day / day-of-month effect ----
+  // Salary-day effect
   const topDays = tp.salary_day_top_days || [];
-  new Chart(domChart,{type:'bar',
-    data:{labels:topDays.map(x=>'Day '+x.day_of_month),
-      datasets:[{label:'Spend',data:topDays.map(x=>x.amount),backgroundColor:C.violet,borderRadius:4}]},
-    options:{plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>INR(v)}}}}});
+  new Chart(document.getElementById('domChart'), {
+    type: 'bar',
+    data: {
+      labels: topDays.map(x => 'Day ' + x.day_of_month),
+      datasets: [{
+        label: 'Spend',
+        data: topDays.map(x => x.amount),
+        backgroundColor: '#6366f1',
+        borderRadius: 3
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { callback: v => INR(v) } }
+      }
+    }
+  });
 
-  // ---- Savings rate distribution ----
+  // Savings rate distribution
   const sv = st.savings_analysis || {};
-  new Chart(savingsChart,{type:'bar',
-    data:{labels:['P25','P50 (median)','P75','P90','Mean'],
-      datasets:[{label:'Savings rate %',
-        data:[sv.p25,sv.p50,sv.p75,sv.p90,sv.population_mean_savings_rate_pct],
-        backgroundColor:[C.bad,C.warn,C.good,C.good,C.accent],borderRadius:4}]},
-    options:{plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v+'%'}}}}});
+  new Chart(document.getElementById('savingsChart'), {
+    type: 'bar',
+    data: {
+      labels: ['P25', 'P50 (median)', 'P75', 'P90', 'Mean'],
+      datasets: [{
+        label: 'Savings rate %',
+        data: [sv.p25, sv.p50, sv.p75, sv.p90, sv.population_mean_savings_rate_pct],
+        backgroundColor: ['#e11d48', '#f59e0b', '#10b981', '#0d9488', '#3b82f6'],
+        borderRadius: 3
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { callback: v => v + '%' } }
+      }
+    }
+  });
 
-  // ---- Regional statistics ----
+  // Regional statistics
   const regionStats = st.regional_statistics || [];
-  document.querySelector('#regionStatTable tbody').innerHTML = regionStats.map(r=>{
-    const signal = r.z_score_vs_population > 0.5 ? pill(false,'','HIGH SPEND')
-                 : r.z_score_vs_population < -0.5 ? pill(false,'','LOW SPEND')
-                 : pill(true,'TYPICAL','');
-    return `<tr><td>${r.region}</td><td class="num">${r.devices}</td>
+  document.querySelector('#regionStatTable tbody').innerHTML = regionStats.map(r => {
+    const signal = r.z_score_vs_population > 0.5 ? pill(false, '', 'HIGH SPEND')
+                 : r.z_score_vs_population < -0.5 ? pill(false, '', 'LOW SPEND')
+                 : pill(true, 'TYPICAL', '');
+    return `<tr><td><b>${r.region}</b></td><td class="num">${r.devices}</td>
       <td class="num">${INR(r.mean_spend)}</td><td class="num">${INR(r.std_spend)}</td>
       <td class="num">${r.z_score_vs_population}</td><td>${signal}</td></tr>`;
   }).join('');
 
-  // ---- Category correlation ----
-  const corr = st.category_correlation || {top_positive_pairs:[],top_negative_pairs:[]};
-  const pairRow = p => `<div class="privrow" style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)">
+  // Category correlation
+  const corr = st.category_correlation || { top_positive_pairs: [], top_negative_pairs: [] };
+  const pairRow = p => `<div class="privrow" style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-light)">
       <span>${p.category_a} ↔ ${p.category_b}</span><b>${p.correlation}</b></div>`;
-  document.getElementById('corrBox').innerHTML =
-    `<p class="note" style="margin-top:0">Positively correlated: devices that spend more on one category tend to spend more on the other.</p>` +
+  if(document.getElementById('corrBox')) document.getElementById('corrBox').innerHTML =
+    `<p class="note" style="margin-top:0"><b>Positively correlated:</b> spending on one category co-occurs with the other across devices.</p>` +
     (corr.top_positive_pairs.map(pairRow).join('') || '<div class="note">Not enough variance to compute.</div>') +
-    `<p class="note">Negatively correlated: spending on one tends to come at the expense of the other.</p>` +
+    `<p class="note" style="margin-top:8px"><b>Negatively correlated:</b> trade-off spending where one crowds out the other.</p>` +
     (corr.top_negative_pairs.map(pairRow).join('') || '<div class="note">None found.</div>');
 
-  // ---- Inequality (Gini) ----
+  // Gini Inequality
   const ineq = st.inequality || {};
-  document.getElementById('giniBox').innerHTML =
-    `<div class="kpis">
+  if(document.getElementById('giniBox')) document.getElementById('giniBox').innerHTML =
+    `<div class="kpis" style="margin-bottom:8px">
       ${kpi('Spend Gini', ineq.spend_gini, '0=equal, 1=concentrated')}
       ${kpi('Income Gini', ineq.income_gini, '0=equal, 1=concentrated')}
-     </div>
-     <p class="note">Gini coefficient is the standard economics measure of
-       inequality — the same statistic used for national income distribution,
-       applied here to the simulated device population's spend and income.</p>`;
+     </div>`;
+  if (bench.gini) {
+    if(document.getElementById('giniStandardNote')) document.getElementById('giniStandardNote').innerHTML =
+      `<strong>UN / World Bank Standard:</strong> Status: <span class="pill ${bench.gini.status === 'PASS' ? 'good' : 'warn'}">${bench.gini.status}</span> — ${bench.gini.interpretation}`;
+  }
 
-  // ---- Cohort segmentation ----
-  const cohort = st.cohort_segmentation || {cohorts:[]};
-  document.getElementById('cohortBox').innerHTML =
+  // Behavioural Cohorts
+  const cohort = st.cohort_segmentation || { cohorts: [] };
+  if(document.getElementById('cohortBox')) document.getElementById('cohortBox').innerHTML =
     (cohort.cohorts.length ? cohort.cohorts.map(c => `
       <div class="cohort">
-        <h4>${c.label} <span style="color:var(--muted);font-weight:400;font-size:12px">
-          ${c.size} devices · avg spend ${INR(c.avg_spend)}${c.avg_savings_rate_pct!=null?` · avg savings ${c.avg_savings_rate_pct}%`:''}</span></h4>
-        ${c.top_categories.map(t=>`<span class="tag">${t}</span>`).join('')}
+        <h4>${c.label} <span style="color:var(--txt-muted);font-weight:400;font-size:11.5px">
+          ${c.size} devices · avg spend ${INR(c.avg_spend)}${c.avg_savings_rate_pct != null ? ` · avg savings ${c.avg_savings_rate_pct}%` : ''}</span></h4>
+        ${c.top_categories.map(t => `<span class="tag">${t}</span>`).join('')}
       </div>`).join('') : '<div class="note">Not enough devices to form cohorts.</div>');
+
+  triggerSimulation();
+}
+
+// Live Counterfactual Simulation Engine
+let simDebounce = null;
+const rngInflation = document.getElementById('rngInflation');
+const rngDiscretionary = document.getElementById('rngDiscretionary');
+const rngIncome = document.getElementById('rngIncome');
+
+function onSliderChange() {
+  if(document.getElementById('lblInflation')) document.getElementById('lblInflation').textContent = (rngInflation.value >= 0 ? '+' : '') + rngInflation.value + '.0%';
+  if(document.getElementById('lblDiscretionary')) document.getElementById('lblDiscretionary').textContent = (rngDiscretionary.value >= 0 ? '+' : '') + rngDiscretionary.value + '.0%';
+  if(document.getElementById('lblIncome')) document.getElementById('lblIncome').textContent = (rngIncome.value >= 0 ? '+' : '') + rngIncome.value + '.0%';
+
+  clearTimeout(simDebounce);
+  simDebounce = setTimeout(triggerSimulation, 120);
+}
+
+rngInflation.addEventListener('input', onSliderChange);
+rngDiscretionary.addEventListener('input', onSliderChange);
+rngIncome.addEventListener('input', onSliderChange);
+
+function triggerSimulation() {
+  const payload = {
+    inflation_delta_pct: parseFloat(rngInflation.value),
+    discretionary_reduction_pct: parseFloat(rngDiscretionary.value),
+    income_shock_pct: parseFloat(rngIncome.value)
+  };
+  if(document.getElementById('simStatus')) document.getElementById('simStatus').textContent = 'CALCULATING...';
+
+  fetch('/api/v1/simulate_what_if', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(r => r.json()).then(res => {
+    if(document.getElementById('simStatus')) document.getElementById('simStatus').textContent = 'LIVE SIMULATOR';
+    const b = res.baseline || {};
+    const s = res.simulated || {};
+    const imp = res.impact || {};
+
+    if(document.getElementById('simKpis')) document.getElementById('simKpis').innerHTML =
+      kpi('Simulated Spend', INR(s.total_spend || 0), `${imp.spend_change_pct >= 0 ? '+' : ''}${imp.spend_change_pct}% vs baseline`) +
+      kpi('Simulated Savings', INR(s.net_savings || 0), `${imp.savings_change_pct >= 0 ? '+' : ''}${imp.savings_change_pct}% delta`) +
+      kpi('Fleet Savings Rate', (s.savings_rate_pct || 0) + '%', `${imp.savings_rate_drop_pp >= 0 ? '-' : '+'}${Math.abs(imp.savings_rate_drop_pp)} pp drop`) +
+      kpi('Deficit Insolvent Devices', s.devices_in_deficit || 0, `+${imp.newly_deficit_devices || 0} newly insolvent`);
+
+    if(document.getElementById('simImpactNote')) document.getElementById('simImpactNote').innerHTML =
+      `Under this scenario: Fleet monthly cashflow shifts from <b>${INR(b.net_savings || 0)}</b> to <b>${INR(s.net_savings || 0)}</b>. ` +
+      `Household liquidity reserves drop by <b>${Math.abs(imp.savings_rate_drop_pp || 0)} percentage points</b>, pushing <b>${imp.newly_deficit_devices || 0}</b> additional households into monthly deficit spending.`;
+  }).catch(err => {
+    if(document.getElementById('simStatus')) document.getElementById('simStatus').textContent = 'SIM ERROR';
+    console.error('Sim error:', err);
+  });
 }
 </script>
-</body>
-</html>
+{% endblock %}

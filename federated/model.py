@@ -19,9 +19,11 @@ from edge.features import FEATURE_DIM
 
 
 def _softmax(z: np.ndarray) -> np.ndarray:
-    z = z - z.max(axis=1, keepdims=True)
-    e = np.exp(z)
-    return e / e.sum(axis=1, keepdims=True)
+    # Logit clamping ensures zero floating-point overflow under extreme values
+    z_clamped = np.clip(z, -50.0, 50.0)
+    z_shift = z_clamped - z_clamped.max(axis=1, keepdims=True)
+    e = np.exp(z_shift)
+    return e / np.maximum(e.sum(axis=1, keepdims=True), 1e-12)
 
 
 class SoftmaxClassifier:
@@ -64,24 +66,57 @@ class SoftmaxClassifier:
     # ---- local training (on-device, step 3) -------------------------------- #
     def train(self, X: np.ndarray, y: np.ndarray, *, epochs: int,
               lr: float, batch: int, l2: float = 1e-4,
+              momentum: float = 0.0, nesterov: bool = False,
+              max_grad_norm: float | None = 5.0,
               seed: int = 0) -> None:
-        """Mini-batch SGD on the local device's own data."""
+        """Mini-batch SGD on the local device with optional Nesterov momentum
+        and gradient norm stabilization."""
         n = X.shape[0]
         if n == 0:
             return
         rng = np.random.default_rng(seed)
         Y = np.eye(self.n_classes)[y]
+        v_W = np.zeros_like(self.W)
+        v_b = np.zeros_like(self.b)
+
         for _ in range(epochs):
             order = rng.permutation(n)
             for start in range(0, n, batch):
                 idx = order[start:start + batch]
                 xb, yb = X[idx], Y[idx]
-                probs = _softmax(xb @ self.W + self.b)
+
+                if nesterov and momentum > 0:
+                    w_eval = self.W - momentum * v_W
+                    b_eval = self.b - momentum * v_b
+                else:
+                    w_eval = self.W
+                    b_eval = self.b
+
+                probs = _softmax(xb @ w_eval + b_eval)
                 grad = probs - yb                       # d(loss)/d(logits)
                 gW = xb.T @ grad / len(idx) + l2 * self.W
                 gb = grad.mean(axis=0)
-                self.W -= lr * gW
-                self.b -= lr * gb
+
+                # Gradient norm stabilization
+                if max_grad_norm is not None and max_grad_norm > 0:
+                    gnorm = float(np.sqrt(np.sum(gW ** 2) + np.sum(gb ** 2)))
+                    if gnorm > max_grad_norm:
+                        scale = max_grad_norm / gnorm
+                        gW *= scale
+                        gb *= scale
+
+                if momentum > 0:
+                    v_W = momentum * v_W + lr * gW
+                    v_b = momentum * v_b + lr * gb
+                    if nesterov:
+                        self.W -= (momentum * v_W + lr * gW)
+                        self.b -= (momentum * v_b + lr * gb)
+                    else:
+                        self.W -= v_W
+                        self.b -= v_b
+                else:
+                    self.W -= lr * gW
+                    self.b -= lr * gb
 
     def accuracy(self, X: np.ndarray, y: np.ndarray) -> float:
         if X.shape[0] == 0:

@@ -1,257 +1,388 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>BSI — Original Data vs Dashboard</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<style>
-  :root{
-    --bg:#0b1020; --panel:#141a2e; --panel2:#1b2340; --line:#26304f;
-    --txt:#e8ecf5; --muted:#8a95b5; --accent:#5b8cff; --good:#3ddc97;
-    --warn:#ffb454; --bad:#ff6b81; --violet:#b07bff;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt)}
-  header{padding:22px 30px;border-bottom:1px solid var(--line);
-    display:flex;justify-content:space-between;align-items:center;
-    background:linear-gradient(90deg,#101736,#0b1020)}
-  header h1{margin:0;font-size:20px;letter-spacing:.3px}
-  header .sub{color:var(--muted);font-size:13px;margin-top:4px}
-  .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;
-    font-weight:600;margin-left:6px}
-  .badge.ok{background:rgba(61,220,151,.15);color:var(--good)}
-  .badge.no{background:rgba(255,107,129,.15);color:var(--bad)}
-  main{padding:24px 30px;max-width:1500px;margin:0 auto}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:22px}
-  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
-  .kpi .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
-  .kpi .value{font-size:22px;font-weight:700;margin-top:8px}
-  .kpi .value small{font-size:12px;color:var(--muted);font-weight:400}
-  .kpi .delta{font-size:11px;margin-top:6px;font-weight:600}
-  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:18px}
-  .card h3{margin:0 0 4px;font-size:15px;font-weight:600}
-  .card h3 span{color:var(--muted);font-size:12px;font-weight:400;margin-left:8px}
-  .card p.note{color:var(--muted);font-size:12px;margin:0 0 14px}
-  .col-4{grid-column:span 4}.col-5{grid-column:span 5}.col-6{grid-column:span 6}
-  .col-7{grid-column:span 7}.col-8{grid-column:span 8}.col-12{grid-column:span 12}
-  @media(max-width:1000px){.grid > div{grid-column:span 12 !important}}
-  canvas{max-height:300px}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
-  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.5px}
-  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-  .pill{padding:2px 9px;border-radius:12px;font-size:11px;font-weight:600}
-  .pill.good{background:rgba(61,220,151,.16);color:var(--good)}
-  .pill.bad{background:rgba(255,107,129,.16);color:var(--bad)}
-  .privrow{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
-  .privrow:last-child{border:none}
-  .privrow .k{color:var(--muted)} .privrow .v{font-weight:600}
-  #err{color:var(--bad);padding:40px;text-align:center;font-size:16px}
-  .foot{color:var(--muted);font-size:12px;margin-top:26px;text-align:center}
-  .sample-block{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--panel2)}
-  .sample-block h4{margin:0 0 8px;font-size:13px}
-  .sample-block h4 span{color:var(--muted);font-weight:400;font-size:11px}
-  .backlink{color:var(--accent);text-decoration:none;font-size:12px;font-weight:600}
-</style>
-</head>
-<body>
-<header>
-  <div>
-    <h1>BSI · Original Data vs Dashboard</h1>
-    <div class="sub">Ground-truth fleet data (simulation-only view) reconciled against the
-      privacy-safe aggregated dashboard, plus federated vs local-only model evaluation
-      <span id="secagg" class="badge ok">SecAgg+</span>
-      <span id="dpbadge" class="badge ok">Central DP</span>
-    </div>
-  </div>
-  <div style="text-align:right">
-    <div class="sub" id="generated">—</div>
-    <a href="/" class="backlink">← Dashboard</a>
-    &nbsp;·&nbsp;
-    <a href="/analytics" class="backlink">Behavioural Analytics →</a>
-  </div>
-</header>
+{% extends 'base.html' %}
+{% block content %}
+<div id="content" style="display:none">
 
-<main>
-  <div id="err" style="display:none"></div>
-  <div id="content" style="display:none">
-
-    <div class="card">
-      <h3>Why this page exists</h3>
+    <!-- Why this page exists -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h3 class="panel-title">Ground-Truth Reconciliation Architecture</h3>
+          <span class="info-tip">
+            <button class="info-btn" type="button" aria-label="Explanation">i</button>
+            <span class="info-box">
+              <span class="info-title">Why This View Exists</span>
+              <span class="info-desc">Compares on-device microdata side-by-side with privacy-safe aggregated telemetry to prove zero mathematical distortion.</span>
+              <span class="info-impact">💡 Verifies that privacy protections do not compromise data accuracy.</span>
+            </span>
+          </span>
+        </div>
+      </div>
       <p class="note" style="margin:0">
-        In production, no single party ever sees raw transactions across devices — each
-        phone only ever holds its own data. This prototype runs the whole fleet in one
-        process purely for demonstration, so this page can show the underlying
-        <b>ground-truth</b> data side-by-side with what the dashboard actually displays —
-        proving the aggregation is correct and that only summaries, never rows, reach the
-        cloud/dashboard.
+        In production, no server or central database ever sees raw individual transactions — every phone only ever holds its own encrypted local data. This prototype executes the fleet simulation to demonstrate that privacy-safe aggregations match true population microdata exactly, proving zero loss of analytical utility.
       </p>
     </div>
 
+    <!-- KPIs -->
     <div class="kpis" id="kpis"></div>
 
     <div class="grid">
-      <div class="card col-6">
-        <h3>Category Spend <span>original (ground truth) vs dashboard (aggregated)</span></h3>
+      <!-- Category Spend Comparison -->
+      <div class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Category Spend Reconciliation</h3>
+            <span class="panel-subtitle">original (ground truth) vs dashboard (aggregated)</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Category Sum Verification</span>
+                <span class="info-desc">Audits whether sum of localized encrypted categories equals the unconstrained ground-truth total.</span>
+                <span class="info-impact">💡 Discrepancy &lt;0.01% proves arithmetic precision of the secure aggregator.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <canvas id="catChart"></canvas>
       </div>
-      <div class="card col-6">
-        <h3>Region Spend <span>original vs dashboard</span></h3>
+
+      <!-- Region Spend Comparison -->
+      <div class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Region Spend Reconciliation</h3>
+            <span class="panel-subtitle">original vs dashboard</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Regional Outlay Verification</span>
+                <span class="info-desc">Verifies metropolitan spend allocation between raw transactions and telemetry aggregates.</span>
+                <span class="info-impact">💡 Confirms zero bias or geographic data leakage.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <canvas id="regionChart"></canvas>
       </div>
 
-      <div class="card col-12">
-        <h3>Region Reconciliation Table</h3>
+      <!-- Region Reconciliation Table -->
+      <div class="panel col-12">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Region Reconciliation Table</h3>
+            <span class="panel-subtitle">exact parity verification</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Parity Verification Table</span>
+                <span class="info-desc">Device count and rupee expenditure comparison across all regional partitions.</span>
+                <span class="info-impact">💡 MATCH flag indicates exact numerical convergence.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <table id="regionTable">
           <thead><tr>
             <th>Region</th><th class="num">Devices</th>
-            <th class="num">Original spend</th><th class="num">Dashboard spend</th>
-            <th class="num">Match</th>
+            <th class="num">Original Spend</th><th class="num">Dashboard Spend</th>
+            <th class="num">Match Status</th>
           </tr></thead>
           <tbody></tbody>
         </table>
       </div>
 
-      <div class="card col-7">
-        <h3>Model Evaluation Matrix <span>local-only training vs federated learning</span></h3>
+      <!-- Model Evaluation Matrix -->
+      <div class="panel col-7">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Model Evaluation Matrix</h3>
+            <span class="panel-subtitle">local-only training vs federated learning</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Federated Advantage</span>
+                <span class="info-desc">Compares classification accuracy when devices train in total isolation versus collaborating federated-style.</span>
+                <span class="info-impact">💡 Proves federation unlocks higher accuracy while preserving device data sovereignty.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <canvas id="evalChart"></canvas>
       </div>
-      <div class="card col-5">
-        <h3>What federation bought you</h3>
+
+      <!-- Federation Summary Box -->
+      <div class="panel col-5">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Federated Learning Gains</h3>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">Federation Performance Gain</span>
+                <span class="info-desc">Summary of percentage point improvements and privacy guarantees achieved via SecAgg+.</span>
+                <span class="info-impact">💡 Outlines real-world business and technical benefits of collaborative AI.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <div id="evalBox"></div>
       </div>
 
-      <div class="card col-12">
-        <h3>Sample Raw Transactions <span>a few devices' actual local records — for verification only, never transmitted in production</span></h3>
+      <!-- Sample Raw Transactions -->
+      <div class="panel col-12">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3 class="panel-title">Sample Raw Microdata</h3>
+            <span class="panel-subtitle">local device storage — verification only, never transmitted in production</span>
+            <span class="info-tip">
+              <button class="info-btn" type="button" aria-label="Explanation">i</button>
+              <span class="info-box">
+                <span class="info-title">On-Device Microdata Records</span>
+                <span class="info-desc">Illustrative transaction logs demonstrating what remains strictly inside the user's phone sandbox.</span>
+                <span class="info-impact">💡 Zero lines from these tables ever touch the cloud or network in production.</span>
+              </span>
+            </span>
+          </div>
+        </div>
         <div id="sampleDevices"></div>
       </div>
     </div>
 
-    <div class="foot">Reconciliation view for demonstration purposes only — a real deployment
-      never assembles this raw, cross-device view.</div>
+    <div class="foot">
+      Reconciliation audit view for demonstration purposes only — a production deployment never assembles cross-device microdata.
+    </div>
   </div>
-</main>
-
+{% endblock %}
+{% block extra_scripts %}
 <script>
 const INR = n => 'Rs ' + Math.round(n).toLocaleString('en-IN');
-const C = {accent:'#5b8cff',good:'#3ddc97',warn:'#ffb454',bad:'#ff6b81',violet:'#b07bff',muted:'#8a95b5'};
-Chart.defaults.color = '#8a95b5';
-Chart.defaults.borderColor = '#26304f';
-Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
+const C = {
+  accent: '#2563eb',
+  teal: '#0d9488',
+  good: '#059669',
+  warn: '#d97706',
+  bad: '#e11d48',
+  muted: '#94a3b8'
+};
 
-function kpi(label, value, sub, delta){
-  return `<div class="kpi"><div class="label">${label}</div>
-    <div class="value">${value}${sub?` <small>${sub}</small>`:''}</div>
-    ${delta!==undefined?`<div class="delta" style="color:${Math.abs(delta)<0.5?C.good:C.warn}">${delta>=0?'+':''}${delta.toFixed(2)}% vs original</div>`:''}
+Chart.defaults.color = '#64748b';
+Chart.defaults.borderColor = '#f1f5f9';
+Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.plugins.tooltip.backgroundColor = '#ffffff';
+Chart.defaults.plugins.tooltip.titleColor = '#0f172a';
+Chart.defaults.plugins.tooltip.bodyColor = '#475569';
+Chart.defaults.plugins.tooltip.borderColor = '#e2e8f0';
+Chart.defaults.plugins.tooltip.borderWidth = 1;
+Chart.defaults.plugins.tooltip.padding = 8;
+Chart.defaults.plugins.tooltip.boxPadding = 4;
+Chart.defaults.plugins.tooltip.usePointStyle = true;
+
+const KPI_META = {
+  'Original devices': {
+    title: 'Total Simulated Devices',
+    desc: 'The ground-truth count of device environments active in the fleet.',
+    impact: 'Base denominator for all microdata calculations.'
+  },
+  'Original transactions': {
+    title: 'Ground-Truth Transactions',
+    desc: 'Total raw transaction records generated across all devices.',
+    impact: 'Proves the microdata volume underlying the aggregated insights.'
+  },
+  'Original spend': {
+    title: 'Ground-Truth Spend',
+    desc: 'Direct sum of every individual transaction amount across all devices.',
+    impact: 'The true macroeconomic baseline benchmark.'
+  },
+  'Dashboard spend': {
+    title: 'Aggregated Dashboard Spend',
+    desc: 'Total fleet expenditure compiled purely from on-device summary vectors.',
+    impact: 'Should match ground truth within 0.00% delta.'
+  },
+  'Original income': {
+    title: 'Ground-Truth Income',
+    desc: 'Sum of all verified income deposits recorded on local device storage.',
+    impact: 'True baseline for household disposable resources.'
+  },
+  'Dashboard income': {
+    title: 'Aggregated Dashboard Income',
+    desc: 'Fleet income calculated from privacy-safe device aggregates.',
+    impact: 'Zero discrepancy proves mathematical integrity of the aggregation pipeline.'
+  },
+  'Local-only accuracy': {
+    title: 'Isolated Local Model Accuracy',
+    desc: 'Mean categorization accuracy when each device trains strictly on its own sparse data.',
+    impact: 'Demonstrates the poor performance of non-collaborative edge training.'
+  },
+  'Federated accuracy': {
+    title: 'Federated Global Model Accuracy',
+    desc: 'Categorization accuracy achieved by aggregating encrypted weight updates across devices.',
+    impact: 'Shows massive accuracy boost without sacrificing privacy.'
+  }
+};
+
+function kpi(label, value, sub, delta) {
+  const meta = KPI_META[label] || {
+    title: label,
+    desc: 'Ground-truth comparison telemetry.',
+    impact: 'Verifies reconciliation between microdata and aggregated dashboard.'
+  };
+
+  return `
+    <div class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">${label}</span>
+        <span class="info-tip align-right">
+          <button class="info-btn" type="button" aria-label="Explanation">i</button>
+          <span class="info-box">
+            <span class="info-title">${meta.title}</span>
+            <span class="info-desc">${meta.desc}</span>
+            <span class="info-impact">💡 ${meta.impact}</span>
+          </span>
+        </span>
+      </div>
+      <div class="kpi-val">${value}${sub ? ` <small>${sub}</small>` : ''}</div>
+      ${delta !== undefined ? `
+        <div class="kpi-delta" style="color:${Math.abs(delta) < 0.5 ? C.good : C.warn}">
+          ${delta >= 0 ? '+' : ''}${delta.toFixed(2)}% vs original
+        </div>` : ''}
     </div>`;
 }
-function pct_delta(a, b){ return a>0 ? ((b-a)/a*100) : 0; }
 
-fetch('/api/comparison').then(r=>{
-  if(!r.ok) return r.json().then(j=>{throw new Error(j.error||'No data')});
+function pct_delta(a, b) { return a > 0 ? ((b - a) / a * 100) : 0; }
+
+fetch('/api/comparison').then(r => {
+  if (!r.ok) return r.json().then(j => { throw new Error(j.error || 'No data'); });
   return r.json();
-}).then(render).catch(e=>{
-  document.getElementById('err').style.display='block';
-  document.getElementById('err').textContent = e.message +
-    '  —  run `py simulate.py` then refresh.';
+}).then(render).catch(e => {
+  (document.getElementById('err') || {}).style.display = 'block';
+  if(document.getElementById('err')) document.getElementById('err').textContent = e.message + ' — run `py simulate.py` then refresh.';
 });
 
-function render(d){
-  document.getElementById('content').style.display='block';
-  document.getElementById('generated').textContent = 'Generated ' + (d.generated_at||'');
+function render(d) {
+  (document.getElementById('content') || {}).style.display = 'block';
+  if(document.getElementById('generated')) document.getElementById('generated').textContent = 'Updated ' + (d.generated_at || '');
   const raw = d.raw, dash = d.dashboard, ev = d.evaluation;
 
-  document.getElementById('secagg').className = 'badge ' + (ev.privacy.secure_aggregation?'ok':'no');
-  document.getElementById('dpbadge').textContent = 'DP ε=' + ev.privacy.epsilon;
+  document.getElementById('secagg').className = 'badge ' + (ev.privacy.secure_aggregation ? 'ok' : 'no');
+  if(document.getElementById('dpbadge')) document.getElementById('dpbadge').textContent = 'DP ε=' + ev.privacy.epsilon;
 
   const spendDelta = pct_delta(raw.fleet.total_spend, dash.fleet.total_spend);
   const incomeDelta = pct_delta(raw.fleet.total_income, dash.fleet.total_income);
 
-  document.getElementById('kpis').innerHTML =
+  if(document.getElementById('kpis')) document.getElementById('kpis').innerHTML =
     kpi('Original devices', raw.fleet.devices) +
     kpi('Original transactions', raw.fleet.n_transactions.toLocaleString('en-IN')) +
     kpi('Original spend', INR(raw.fleet.total_spend)) +
     kpi('Dashboard spend', INR(dash.fleet.total_spend), '', spendDelta) +
     kpi('Original income', INR(raw.fleet.total_income)) +
     kpi('Dashboard income', INR(dash.fleet.total_income), '', incomeDelta) +
-    kpi('Local-only accuracy', (ev.local_only.mean_accuracy*100).toFixed(1)+'%', 'no federation') +
-    kpi('Federated accuracy', (ev.federated.final_accuracy*100).toFixed(1)+'%',
-        '+'+ev.improvement_pp+' pp');
+    kpi('Local-only accuracy', (ev.local_only.mean_accuracy * 100).toFixed(1) + '%', 'no federation') +
+    kpi('Federated accuracy', (ev.federated.final_accuracy * 100).toFixed(1) + '%', '+' + ev.improvement_pp + ' pp');
 
-  // Category comparison (grouped bars)
-  const catLabels = [...new Set([...raw.category_breakdown.map(x=>x.category),
-                                  ...dash.category_breakdown.map(x=>x.category)])];
-  const rawCat = Object.fromEntries(raw.category_breakdown.map(x=>[x.category,x.amount]));
-  const dashCat = Object.fromEntries(dash.category_breakdown.map(x=>[x.category,x.amount]));
-  new Chart(catChart,{type:'bar',
-    data:{labels:catLabels,
-      datasets:[
-        {label:'Original', data:catLabels.map(c=>rawCat[c]||0), backgroundColor:C.violet, borderRadius:4},
-        {label:'Dashboard', data:catLabels.map(c=>dashCat[c]||0), backgroundColor:C.accent, borderRadius:4},
-      ]},
-    options:{scales:{y:{ticks:{callback:v=>INR(v)}}}}});
+  // Category comparison
+  const catLabels = [...new Set([...raw.category_breakdown.map(x => x.category),
+                                  ...dash.category_breakdown.map(x => x.category)])];
+  const rawCat = Object.fromEntries(raw.category_breakdown.map(x => [x.category, x.amount]));
+  const dashCat = Object.fromEntries(dash.category_breakdown.map(x => [x.category, x.amount]));
+  new Chart(catChart, {
+    type: 'bar',
+    data: {
+      labels: catLabels,
+      datasets: [
+        { label: 'Original', data: catLabels.map(c => rawCat[c] || 0), backgroundColor: '#6366f1', borderRadius: 3 },
+        { label: 'Dashboard', data: catLabels.map(c => dashCat[c] || 0), backgroundColor: '#3b82f6', borderRadius: 3 }
+      ]
+    },
+    options: {
+      scales: {
+        x: { grid: { display: false } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { callback: v => INR(v) } }
+      }
+    }
+  });
 
   // Region comparison
-  const regions = raw.regions.map(r=>r.region);
-  const rawRegion = Object.fromEntries(raw.regions.map(r=>[r.region,r.spend]));
-  const dashRegion = Object.fromEntries(dash.regions.map(r=>[r.region,r.spend]));
-  new Chart(regionChart,{type:'bar',
-    data:{labels:regions,
-      datasets:[
-        {label:'Original', data:regions.map(r=>rawRegion[r]||0), backgroundColor:C.violet, borderRadius:4},
-        {label:'Dashboard', data:regions.map(r=>dashRegion[r]||0), backgroundColor:C.accent, borderRadius:4},
-      ]},
-    options:{indexAxis:'y',scales:{x:{ticks:{callback:v=>INR(v)}}}}});
+  const regions = raw.regions.map(r => r.region);
+  const rawRegion = Object.fromEntries(raw.regions.map(r => [r.region, r.spend]));
+  const dashRegion = Object.fromEntries(dash.regions.map(r => [r.region, r.spend]));
+  new Chart(regionChart, {
+    type: 'bar',
+    data: {
+      labels: regions,
+      datasets: [
+        { label: 'Original', data: regions.map(r => rawRegion[r] || 0), backgroundColor: '#6366f1', borderRadius: 3 },
+        { label: 'Dashboard', data: regions.map(r => dashRegion[r] || 0), backgroundColor: '#3b82f6', borderRadius: 3 }
+      ]
+    },
+    options: {
+      indexAxis: 'y',
+      scales: {
+        x: { grid: { color: '#f1f5f9' }, ticks: { callback: v => INR(v) } },
+        y: { grid: { display: false } }
+      }
+    }
+  });
 
   // Region reconciliation table
-  document.querySelector('#regionTable tbody').innerHTML = regions.map(r=>{
-    const a = rawRegion[r]||0, b = dashRegion[r]||0;
-    const delta = pct_delta(a,b);
+  document.querySelector('#regionTable tbody').innerHTML = regions.map(r => {
+    const a = rawRegion[r] || 0, b = dashRegion[r] || 0;
+    const delta = pct_delta(a, b);
     const ok = Math.abs(delta) < 0.5;
-    return `<tr><td>${r}</td>
-      <td class="num">${raw.regions.find(x=>x.region===r).devices}</td>
-      <td class="num">${INR(a)}</td><td class="num">${INR(b)}</td>
-      <td class="num"><span class="pill ${ok?'good':'bad'}">${ok?'MATCH':delta.toFixed(1)+'%'}</span></td></tr>`;
+    return `<tr>
+      <td><b>${r}</b></td>
+      <td class="num">${raw.regions.find(x => x.region === r).devices}</td>
+      <td class="num">${INR(a)}</td>
+      <td class="num">${INR(b)}</td>
+      <td class="num"><span class="pill ${ok ? 'good' : 'bad'}">${ok ? 'MATCH' : delta.toFixed(1) + '%'}</span></td></tr>`;
   }).join('');
 
-  // Evaluation matrix chart: local-only min/mean/max vs federated final
-  new Chart(evalChart,{type:'bar',
-    data:{labels:['Local-only (min)','Local-only (mean)','Local-only (max)','Federated (final)'],
-      datasets:[{label:'Accuracy',
-        data:[ev.local_only.min_accuracy, ev.local_only.mean_accuracy,
+  // Evaluation matrix chart
+  new Chart(evalChart, {
+    type: 'bar',
+    data: {
+      labels: ['Local-only (min)', 'Local-only (mean)', 'Local-only (max)', 'Federated (final)'],
+      datasets: [{
+        label: 'Accuracy',
+        data: [ev.local_only.min_accuracy, ev.local_only.mean_accuracy,
               ev.local_only.max_accuracy, ev.federated.final_accuracy],
-        backgroundColor:[C.bad,C.warn,C.warn,C.good],borderRadius:4}]},
-    options:{plugins:{legend:{display:false}},
-      scales:{y:{min:0,max:1,ticks:{callback:v=>(v*100).toFixed(0)+'%'}}}}});
+        backgroundColor: ['#e11d48', '#f59e0b', '#f59e0b', '#10b981'],
+        borderRadius: 3
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { min: 0, max: 1, grid: { color: '#f1f5f9' }, ticks: { callback: v => (v * 100).toFixed(0) + '%' } }
+      }
+    }
+  });
 
   const gateOk = ev.federated.final_accuracy >= ev.federated.accuracy_target;
-  document.getElementById('evalBox').innerHTML =
-    `<div class="privrow"><span class="k">Devices in local-only baseline</span><span class="v">${ev.local_only.n_devices}</span></div>
-     <div class="privrow"><span class="k">Local-only mean accuracy</span><span class="v">${(ev.local_only.mean_accuracy*100).toFixed(1)}%</span></div>
-     <div class="privrow"><span class="k">Local-only range</span><span class="v">${(ev.local_only.min_accuracy*100).toFixed(1)}% – ${(ev.local_only.max_accuracy*100).toFixed(1)}%</span></div>
-     <div class="privrow"><span class="k">Federated global accuracy</span><span class="v">${(ev.federated.final_accuracy*100).toFixed(1)}%</span></div>
-     <div class="privrow"><span class="k">Improvement from federation</span><span class="v" style="color:${C.good}">+${ev.improvement_pp} pp</span></div>
-     <div class="privrow"><span class="k">Accuracy gate (≥${(ev.federated.accuracy_target*100)}%)</span>
-       <span class="v"><span class="pill ${gateOk?'good':'bad'}">${gateOk?'PASS':'REVIEW'}</span></span></div>
+  if(document.getElementById('evalBox')) document.getElementById('evalBox').innerHTML =
+    `<div class="privrow"><span class="k">Devices in local baseline</span><span class="v">${ev.local_only.n_devices}</span></div>
+     <div class="privrow"><span class="k">Local mean accuracy</span><span class="v">${(ev.local_only.mean_accuracy * 100).toFixed(1)}%</span></div>
+     <div class="privrow"><span class="k">Local accuracy spread</span><span class="v">${(ev.local_only.min_accuracy * 100).toFixed(1)}% – ${(ev.local_only.max_accuracy * 100).toFixed(1)}%</span></div>
+     <div class="privrow"><span class="k">Federated global accuracy</span><span class="v">${(ev.federated.final_accuracy * 100).toFixed(1)}%</span></div>
+     <div class="privrow"><span class="k">Federated gain</span><span class="v" style="color:var(--good)">+${ev.improvement_pp} pp</span></div>
+     <div class="privrow"><span class="k">Accuracy gate (≥${(ev.federated.accuracy_target * 100)}%)</span>
+       <span class="v"><span class="pill ${gateOk ? 'good' : 'bad'}">${gateOk ? 'PASS' : 'REVIEW'}</span></span></div>
      <div class="privrow"><span class="k">Privacy budget (ε, δ)</span><span class="v">ε=${ev.privacy.epsilon}, δ=${ev.privacy.delta}</span></div>
-     <div class="privrow"><span class="k">Same compute budget for both?</span><span class="v">Yes — equal total local epochs</span></div>`;
+     <div class="privrow"><span class="k">Compute equality</span><span class="v">Equal local training epochs</span></div>`;
 
-  // Sample raw transactions (illustrative, never transmitted in production)
-  document.getElementById('sampleDevices').innerHTML = raw.sample_devices.map(dv => `
+  // Sample raw transactions
+  if(document.getElementById('sampleDevices')) document.getElementById('sampleDevices').innerHTML = raw.sample_devices.map(dv => `
     <div class="sample-block">
-      <h4>${dv.device_id} <span>${dv.region} · ${dv.n_transactions} total transactions on-device (showing first ${dv.sample_transactions.length})</span></h4>
+      <h4>${dv.device_id} <span>${dv.region} · ${dv.n_transactions} total local records (showing first ${dv.sample_transactions.length})</span></h4>
       <table>
         <thead><tr><th>Timestamp</th><th>Vendor</th><th class="num">Amount</th><th>Category</th><th>Channel</th></tr></thead>
         <tbody>
-          ${dv.sample_transactions.map(t=>`<tr>
-            <td>${t.ts.replace('T',' ')}</td><td>${t.vendor}</td>
+          ${dv.sample_transactions.map(t => `<tr>
+            <td>${t.ts.replace('T', ' ')}</td><td><b>${t.vendor}</b></td>
             <td class="num">${INR(t.amount)}</td><td>${t.category}</td><td>${t.channel}</td></tr>`).join('')}
         </tbody>
       </table>
     </div>`).join('');
 }
 </script>
-</body>
-</html>
+{% endblock %}

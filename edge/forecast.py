@@ -19,7 +19,8 @@ class Forecast:
     horizon_days: int
     predicted_total: float
     daily: list[float]
-    mape: float          # back-test error on a held-out tail
+    mape: float          # back-test error on a held-out tail (WAPE)
+    smape: float = 0.0   # symmetric MAPE (M4 forecasting standard)
 
 
 def _daily_series(transactions: list[dict]) -> tuple[list[datetime], np.ndarray]:
@@ -89,8 +90,13 @@ def forecast_spend(transactions: list[dict], horizon_days: int = 30) -> Forecast
     mape = (float(np.sum(np.abs(pred_tail - actual)) / total_actual)
             if total_actual > 1e-6 else 0.0)
 
+    # Symmetric MAPE (sMAPE) benchmark
+    denom = (np.abs(pred_tail) + np.abs(actual)) / 2.0
+    valid = denom > 1e-6
+    smape = float(np.mean(np.abs(pred_tail[valid] - actual[valid]) / denom[valid]) * 100.0) if np.any(valid) else 0.0
+
     fc = _holt_forecast(series, horizon_days)
     last_dow = days[-1].weekday()
     factors = [weekly_factor[(last_dow + 1 + i) % 7] for i in range(horizon_days)]
     daily = (fc * factors).tolist()
-    return Forecast(horizon_days, float(np.sum(daily)), daily, mape=mape)
+    return Forecast(horizon_days, float(np.sum(daily)), daily, mape=mape, smape=round(smape, 2))

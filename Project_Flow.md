@@ -192,18 +192,406 @@ plus the trained global model:
 
 ### 1.5 How to run it and see every step happen live
 
-```powershell
-py -m pip install -r requirements.txt
+```bash
+# 1. Activate venv
+source .venv/bin/activate
 
-# 2-phone guided demo — prints every step above with real numbers
-py run_example.py
+# 2. 2-phone guided demo — prints every step with real numbers
+python run_example.py
 
-# full 100-phone fleet — prints round-by-round accuracy/macro-F1/epsilon/gate status
-py simulate.py
+# 3. Full 100-phone fleet simulation — prints round-by-round accuracy/F1/eps/gate status
+python simulate.py
 
-# view the resulting aggregated insights
-py -m dashboard.app        # -> http://127.0.0.1:5050 (+ /analytics, /compare)
+# 4. View the resulting aggregated insights
+python -m dashboard.app        # -> http://127.0.0.1:5050 (+ /analytics, /compare)
 ```
+
+---
+
+## 1.6 Deep-Dive: Edge Models, Training Mechanics, Origin & Enhancement Guide
+
+### 1.6.1 Which models run on the edge device?
+
+The edge device (your phone app) runs **four distinct models**, each carefully chosen to operate with ultra-low latency, zero internet dependency, and minimal battery consumption:
+
+```
+                                  ┌────────────────────────────────────────────────────────┐
+                                  │               📱 EDGE ON-DEVICE MODELS                 │
+                                  ├────────────────────────────────────────────────────────┤
+                                  │ 1. Categorization Model: SoftmaxClassifier             │
+                                  │    • 143 inputs -> 11 categories (1,584 parameters)    │
+                                  │    • Trained locally via mini-batch SGD                │
+                                  ├────────────────────────────────────────────────────────┤
+                                  │ 2. Anomaly Detector: Robust Category Z-Score           │
+                                  │    • Median / MAD baseline per spend category          │
+                                  │    • Flags unusual spikes (Z >= 3.0)                   │
+                                  ├────────────────────────────────────────────────────────┤
+                                  │ 3. Recurring Bills Detector: Cadence CoV Engine        │
+                                  │    • Inter-payment interval variance (CoV <= 0.35)     │
+                                  │    • Detects rent, subscriptions, utilities            │
+                                  ├────────────────────────────────────────────────────────┤
+                                  │ 4. Spend Forecaster: Damped Holt + Weekly Seasonality  │
+                                  │    • Trend-filtered daily spend series                 │
+                                  │    • 30-day forecast + back-tested MAPE                │
+                                  └────────────────────────────────────────────────────────┘
+```
+
+1. **The Primary Categorization Model (`federated/model.py`'s `SoftmaxClassifier`)**:
+   - **Type**: Linear multinomial logistic regression classifier.
+   - **Parameters**: Weight matrix $W \in \mathbb{R}^{143 \times 11}$ ($1,573$ weights) + bias vector $b \in \mathbb{R}^{11}$ ($11$ biases) = **1,584 float parameters** (~6.2 KB as float32).
+   - **Inference Math**: Computes logit vector $z = W^T x + b \in \mathbb{R}^{11}$, then applies softmax activation:
+     $$P(y = c \mid x) = \frac{\exp(z_c)}{\sum_{j=1}^{11} \exp(z_j)}$$
+   - **Role**: Assigns incoming transactions to one of the 11 spend categories (`Food`, `Groceries`, `Transport`, `Shopping`, `Utilities`, `Entertainment`, `Health`, `Rent`, `Transfer`, `Income`, `Misc`).
+
+2. **The Anomaly Detection Engine (`edge/anomaly.py`)**:
+   - **Type**: Non-parametric, robust statistical outlier detector using **Median Absolute Deviation (MAD)**.
+   - **Why not standard mean/std Z-score?** A single massive transaction (e.g. paying ₹1,00,000 for hospital bills) severely skews mean $\mu$ and standard deviation $\sigma$, causing subsequent anomalies to be missed. Median and MAD are robust against extreme outliers.
+   - **Math**: Computed *independently within each category*:
+     $$Z = \frac{x - \text{median}(X_c)}{1.4826 \times \text{MAD}(X_c)}, \quad \text{where } \text{MAD}(X_c) = \text{median}\left(\left|X_c - \text{median}(X_c)\right|\right)$$
+   - **Threshold**: Transactions with $Z \ge 3.0$ are flagged as anomalies with human-readable rationale (e.g., *"₹3,589 is +3.4σ vs typical Shopping spend"*).
+
+3. **The Recurring Payment Detector (`edge/recurring.py`)**:
+   - **Type**: Deterministic vendor cadence analyzer.
+   - **Math**: Groups debit transactions by merchant/vendor. For vendors with $\ge 3$ transactions, computes inter-payment gap series $\Delta t = [t_2 - t_1, t_3 - t_2, \dots]$.
+   - Measures the Coefficient of Variation ($\text{CoV}$):
+     $$\text{CoV} = \frac{\sigma_{\Delta t}}{\mu_{\Delta t}}$$
+   - **Rules**:
+     - If $\text{CoV} \le 0.35$ and average gap $\ge 5$ days $\to$ labelled `recurring` (e.g., monthly rent, Spotify, electricity bill).
+     - If frequent but irregular $\to$ labelled `frequent` (e.g., daily coffee, grocery runs).
+     - Automatically estimates a projected monthly commitment run-rate.
+
+4. **The Spend Forecaster (`edge/forecast.py`)**:
+   - **Type**: Damped Holt linear trend with multiplicative weekly seasonality (ARIMA-lite).
+   - **Math**: Aggregates spend into a dense daily series, updates level $\ell_t$ and damped trend $b_t$:
+     $$\ell_t = \alpha y_t + (1 - \alpha)(\ell_{t-1} + \phi b_{t-1})$$
+     $$b_t = \beta(\ell_t - \ell_{t-1}) + (1 - \beta)\phi b_{t-1}$$
+     $$\hat{y}_{t+h} = \left(\ell_t + \sum_{i=1}^h \phi^i b_t\right) \times s_{(t+h) \bmod 7}$$
+     where damping factor $\phi = 0.90$, smoothing $\alpha = 0.3$, $\beta = 0.1$.
+   - **Output**: Generates a 30-day forward spend projection and back-tests the preceding 7 days to calculate a Mean Absolute Percentage Error (MAPE).
+
+---
+
+### 1.6.2 How is the categorization model trained right now?
+
+The model is trained **on-device in Python using pure NumPy mini-batch Stochastic Gradient Descent (SGD)** in `federated/client.py`:
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                          LOCAL ON-DEVICE TRAINING LOOP                           │
+├──────────────────────────────────────────────────────────────────────────────────┤
+│ 1. Feature Extraction: Batch of 143-dim vectors X and integer class labels y     │
+│ 2. Receive Global Weights: W_global, b_global from FLServer                      │
+│ 3. Forward Pass: Computes logits Z = XW + b, then Softmax probabilities P        │
+│ 4. Cross-Entropy Loss: L = - 1/B * sum( log( P[i, y[i]] ) )                      │
+│ 5. Backward Pass (Gradients):                                                    │
+│    dZ = P - Y_onehot                                                             │
+│    dW = (1/B) * (X^T @ dZ)                                                       │
+│    db = (1/B) * sum(dZ, axis=0)                                                  │
+│ 6. Parameter Update (for LOCAL_EPOCHS = 10, batch_size = 32, lr = 0.6):          │
+│    W_local = W_local - lr * dW                                                   │
+│    b_local = b_local - lr * db                                                   │
+│ 7. Compute Delta: Delta_W = W_local - W_global, Delta_b = b_local - b_global     │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Each client holds its own private training partition `(X_tr, y_tr)` and private validation partition `(X_val, y_val)`.
+- It performs 10 local epochs (`LOCAL_EPOCHS = 10`) with learning rate $\eta = 0.6$ (`LOCAL_LR = 0.6`) in batches of 32 (`LOCAL_BATCH = 32`).
+- The training is fully autonomous and executes without touching any other phone or central server.
+
+---
+
+### 1.6.3 From where did we get that model?
+
+The model was **custom-engineered and implemented from scratch in pure NumPy** (`federated/model.py`).
+
+**Why this design decision was made:**
+1. **Mathematical Compatibility with Federated Averaging (FedAvg)**:
+   - In traditional machine learning, decision trees (XGBoost, LightGBM, CatBoost) are popular for tabular data. However, tree ensembles **cannot be mathematically averaged** across devices; there is no trivial way to sum or average tree split thresholds without leaking raw data or creating bloated tree ensembles.
+   - A multinomial softmax classifier provides **differentiable, linear parameter tensors** ($W$ and $b$) that can be averaged across thousands of phones via FedAvg ($\sum \Delta W_i$).
+2. **Framework Independence & Zero-Dependency Execution**:
+   - Modern mobile/edge prototypes often get bottlenecked by framework incompatibilities (e.g. PyTorch, TensorFlow, or Opacus wheels on Python 3.12/3.14).
+   - By implementing forward pass, softmax, cross-entropy loss, and gradient backpropagation in vectorized NumPy, the model has zero heavy dependencies and runs seamlessly on any CPU.
+3. **1:1 Portability to Mobile (Flutter/Dart)**:
+   - A $143 \times 11$ linear dot product and softmax function requires less than 50 lines of pure Dart code to run natively in Flutter without needing complex TFLite C++ runtime binaries for an initial release.
+
+---
+
+### 1.6.4 Can you make changes to it to make it better?
+
+**Yes, absolutely!** You can improve the categorization model across multiple dimensions:
+
+#### 1. Neural Network Architecture Enhancements
+- **Add a Hidden Layer (Multi-Layer Perceptron / MLP)**:
+  - Current: Linear mapping $143 \to 11$.
+  - Upgrade: 2-layer MLP with non-linear activation:
+    $$143 \xrightarrow{W_1} 64 \xrightarrow{\text{ReLU / GELU}} 64 \xrightarrow{\text{Dropout}(0.2)} 64 \xrightarrow{W_2} 11 \xrightarrow{\text{Softmax}}$$
+  - **Benefit**: Captures non-linear interactions between hour-of-day, payment channel, and merchant hash that a single linear layer cannot separate.
+- **Shared-Encoder Multi-Task Architecture (Technologies.pdf recommendation)**:
+  - Instead of running separate models for categories, anomalies, and forecast, train a single shared trunk:
+    - Shared representation: $x \to h \in \mathbb{R}^{64}$.
+    - Head A (Classification): $h \to 11$ spend categories.
+    - Head B (Anomaly): $h \to 1$ scalar reconstruction loss / novelty score.
+    - Head C (Forecasting): $h \to 1$ next-week spend scalar.
+- **Learned Vendor Embeddings**:
+  - Replace the fixed 128-dimensional MD5 hashing trick with a low-rank learned embedding layer ($E \in \mathbb{R}^{V \times 16}$), allowing semantic vendor clustering (e.g. KFC and McDonald's mapped to nearby embedding points).
+
+#### 2. Optimization & Training Enhancements
+- **Add Momentum or Adam Optimizer on Edge**:
+  - Replace plain SGD with **SGD with Nesterov Momentum** ($\mu = 0.9$) or **AdamW** on-device to accelerate local convergence on highly skewed non-IID personal spending data.
+- **Learning Rate Decay**:
+  - Implement cosine annealing or step decay across federated rounds ($\eta_t = \eta_0 \cdot \gamma^t$) to stabilize convergence as the global model matures.
+- **L2 Regularization (Weight Decay)**:
+  - Add weight decay ($\lambda = 10^{-4}$) to prevent phones with few transactions from overfitting to their small local datasets.
+
+#### 3. Where to make these changes in the code:
+1. **Model Architecture**: Edit `federated/model.py` (`SoftmaxClassifier` class). Modify `__init__`, `train()`, `forward()`, `get_flat()`, and `set_flat()`.
+2. **Hyperparameters**: Edit `config.py` (`LOCAL_LR`, `LOCAL_EPOCHS`, `LOCAL_BATCH`, `FEATURE_DIM`).
+3. **Validation**: Run `python simulate.py` to evaluate whether your changes improve accuracy beyond the current 90.5% benchmark while respecting the evaluation gates.
+
+---
+
+### 1.6.5 What happens after local training? (The Lifecycle of a Client Update)
+
+Once the local SGD epochs complete on the phone, the update undergoes a strict **4-stage privacy-preserving pipeline** before leaving the device:
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                      POST-TRAINING EDGE PROCESSING PIPELINE                     │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│ 1. DELTA EXTRACTION                                                             │
+│    Delta_W = W_local - W_global                                                 │
+│    Delta_b = b_local - b_global                                                 │
+│    Delta = flatten([Delta_W, Delta_b])  (1,584 float vector)                    │
+│                                                                                 │
+│ 2. L2 GRADIENT CLIPPING (Sensitivity Bounding)                                  │
+│    norm = ||Delta||_2                                                           │
+│    Delta_clipped = Delta * min(1.0, DP_CLIP_NORM / norm)    (norm <= 2.0)       │
+│                                                                                 │
+│ 3. DISTRIBUTED DIFFERENTIAL PRIVACY NOISE ADDITION                              │
+│    noise_share ~ N(0, (DP_NOISE_MULTIPLIER * CLIP_NORM)^2 / N_PARTICIPANTS)     │
+│    Delta_noised = Delta_clipped + noise_share                                   │
+│    * Added ON-DEVICE before transmission! Raw update never touches the wire *   │
+│                                                                                 │
+│ 4. SECURE AGGREGATION PAIRWISE MASKING (SecAgg+)                                │
+│    For each peer j in round:                                                    │
+│        if my_id < peer_j: Delta_masked += mask(i, j)                            │
+│        if my_id > peer_j: Delta_masked -= mask(j, i)                            │
+│                                                                                 │
+│ 5. UPLOAD TO CENTRAL FL SERVER                                                  │
+│    Uploads ONLY Delta_masked over TLS. No raw transactions, features, or labels.│
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 1.7 Deep-Dive: Dual-Layer Encryption & Parameter Transmission (Current vs. Real App)
+
+### 1.7.1 Where does encryption take place?
+
+Encryption occurs at **two independent architectural boundaries**:
+
+| Layer | Where it takes place | Implementation in this repo | Production implementation in Flutter App |
+| :--- | :--- | :--- | :--- |
+| **At Rest (On-Device)** | In the phone's local SQLite database (`edge/storage.py`) | **Fernet (AES-128-CBC + HMAC-SHA256)**: Each parsed transaction is serialized to JSON, encrypted into an opaque ciphertext string, and inserted into SQLite table `txns(id, ts, blob)`. Plaintext exists only in transient device RAM. | **SQLCipher for Flutter** (`sqflite_sqlcipher`): Full page-level 256-bit AES encryption. The database encryption key is securely generated and stored in the **Android Keystore** (Hardware-backed TEE / Secure Enclave). |
+| **In Transit (Network Boundary)** | Between Phone and FL Server (`federated/secure_agg.py` + `federated/dp.py`) | **SecAgg+ Zero-Sum Pairwise Masking + Distributed DP**: Masked deltas ensure that even if the server intercepts the payload, it sees only pseudorandom numbers. | **TLS 1.3 / HTTPS + Diffie-Hellman Key Agreement**: Network traffic is encrypted with TLS 1.3, while parameter vectors are blinded with cryptographic SecAgg+ masks so the server administrator cannot inspect individual updates. |
+
+---
+
+### 1.7.2 How parameters are shared: Right Now vs. Real Production App
+
+```
+PROTOTYPE (Today)                          PRODUCTION (Flutter Android App)
+┌─────────────────────────┐               ┌───────────────────────────────────────┐
+│ In-Process Simulation   │               │ Android Phone (Flutter App)           │
+│ • simulate.py calls     │               │ • WorkManager background job triggers │
+│   server.run_round()    │               │   (Conditions: Wi-Fi + Charging +     │
+│ • Direct numpy array    │               │    Device Idle at 2:00 AM)            │
+│   passing in memory     │               │ • Encrypted storage read & local SGD  │
+└────────────┬────────────┘               │ • Flattens & masks 1,584 floats       │
+             │                            └──────────────────┬────────────────────┘
+             ▼                                               │
+┌─────────────────────────┐                                  │ HTTPS POST /api/v1/fl/update
+│ Dev Mobile REST Adapter │                                  │ (Protobuf/FlatBuffers payload)
+│ • dashboard/app.py      │                                  │ + Play Integrity Device Token
+│ • POST /api/mobile/     │                                  ▼
+│   update                │               ┌───────────────────────────────────────┐
+│   (JSON float payload)  │               │ Central Cloud Gateway                 │
+└─────────────────────────┘               │ • Validates attestation token         │
+                                          │ • Flower (flwr) / FastAPI FL Server   │
+                                          │ • Recovers unmasked SecAgg+ sum       │
+                                          └───────────────────────────────────────┘
+```
+
+1. **How it works right now**:
+   - In `simulate.py` / `run_example.py`: Phones and FL server run within the same Python process; deltas are passed directly as NumPy arrays.
+   - In `dashboard/app.py` & `cloud/mobile_sync.py`: A ready-to-test REST adapter exists for network testing:
+     - `GET /api/mobile/bootstrap`: Mobile app fetches global weights and round configurations.
+     - `POST /api/mobile/update`: Mobile app transmits `{ device_id, flat_weights, weight_delta_l2, bias_delta_l2, n_examples }`.
+     - `POST /api/mobile/summary`: Mobile app uploads privacy-safe `CloudSummary` (histograms/totals).
+
+2. **How it will work in the real production Flutter app**:
+   - **Background Job Scheduling**: Using Android `WorkManager` (or Flutter `workmanager` plugin) and iOS `BackgroundTasks`. The training job is scheduled with constraints:
+     - `NetworkType.UNMETERED` (Wi-Fi only)
+     - `RequiresCharging: true`
+     - `RequiresDeviceIdle: true`
+   - **Network Transport**: Delta payload is serialized using Google Protocol Buffers (**Protobuf**) or **FlatBuffers** to compress 1,584 floats into under 4 KB of binary data, transmitted via an HTTPS POST endpoint over TLS 1.3.
+   - **Device Attestation**: Each upload includes a cryptographic token from **Google Play Integrity API** or **Firebase App Check** to prevent malicious non-app clients from injecting poisoned weight vectors.
+
+---
+
+## 1.8 Deep-Dive: Central Model Architecture & Federated Aggregation Mechanics
+
+### 1.8.1 Is the central model the same or different?
+
+The central model operates in **three distinct capacities** across the lifecycle:
+
+| Role in System | Same or Different from Edge Model? | Architecture & Purpose |
+| :--- | :--- | :--- |
+| **Federated Consensus Model** (`federated/server.py`) | **SAME** | Maintains the canonical global parameter vector $\Theta_{\text{global}} = [W_{\text{global}}, b_{\text{global}}]$ ($143 \times 11 + 11 = 1,584$ parameters). Aggregates edge deltas via FedAvg. |
+| **Knowledge Distillation Teacher** (`cloud/distill.py`) | **SAME or ENSEMBLED** | Acts as the **Teacher Model**. Evaluates synthetic feature pools to produce temperature-scaled soft probability targets ($T = 2.0$). It trains a student model to match its output distribution, guaranteeing that the student model meets the $\le 500\text{ ms}$ mobile latency budget (achieving $<0.01\text{ ms}$). |
+| **Cloud Population Intelligence** (`cloud/graph.py`, `statistics.py`) | **COMPLETELY DIFFERENT** | Runs **high-order population models** that cannot exist on an edge device: <br>• **Relational MultiDiGraph** (NetworkX / Neo4j) to compute peer settlement networks, reciprocity, and debt cycles.<br>• **$K$-Means Behavioural Clustering** to discover population spending cohorts.<br>• **Econometric Gini & HHI Engines** to quantify wealth inequality and merchant monopolization. |
+
+---
+
+### 1.8.2 How does aggregation from multiple devices take place?
+
+Aggregation is governed by **Federated Averaging (FedAvg)** coupled with **SecAgg+** and **Rényi Differential Privacy**:
+
+```
+                       📱 Phone 1: ΔΘ₁ + ξ₁ + Mask(1, 2) + Mask(1, 3)
+                       📱 Phone 2: ΔΘ₂ + ξ₂ - Mask(1, 2) + Mask(2, 3)
+                       📱 Phone 3: ΔΘ₃ + ξ₃ - Mask(1, 3) - Mask(2, 3)
+                                          │
+                                          ▼
+                      ╔═════════════════════════════════════════╗
+                      ║           CENTRAL AGGREGATOR            ║
+                      ║  Σ Uploads = (ΔΘ₁ + ΔΘ₂ + ΔΘ₃)          ║
+                      ║              + (ξ₁ + ξ₂ + ξ₃)           ║
+                      ║              + [All Masks Cancel to 0!] ║
+                      ╚═════════════════════════════════════════╝
+                                          │
+                                          ▼
+                      Global Update: Θ_new = Θ_old + η_server * (Σ ΔΘ / N)
+```
+
+1. **SecAgg+ Mask Cancellation**:
+   Each pair of clients $(i, j)$ shares a pseudo-random seed to generate mask $s_{ij}$.
+   When client $i$ uploads, it adds $+s_{ij}$ if $i < j$ and $-s_{ji}$ if $i > j$.
+   When the server sums the masked vectors across all $K$ clients:
+   $$\sum_{i=1}^K U_i = \sum_{i=1}^K \left( \Delta \Theta_i + \xi_i + \sum_{j > i} s_{ij} - \sum_{j < i} s_{ji} \right) = \sum_{i=1}^K \Delta \Theta_i + \sum_{i=1}^K \xi_i$$
+   Every pairwise mask algebraically cancels out to zero! The server **never observes any individual client's $\Delta \Theta_i$**.
+
+2. **Distributed Gaussian Noise Reconstitution**:
+   Under `DP_MODE = "distributed"`, each of the $K$ clients draws independent local noise:
+   $$\xi_i \sim \mathcal{N}\left(0, \frac{\sigma^2 C^2}{K} I\right)$$
+   When summed across all $K$ clients:
+   $$\sum_{i=1}^K \xi_i \sim \mathcal{N}\left(0, \sum_{i=1}^K \frac{\sigma^2 C^2}{K} I\right) = \mathcal{N}(0, \sigma^2 C^2 I)$$
+   The aggregate carries **identically the same noise variance as a central DP draw**, but without requiring the server to inject noise post-hoc, ensuring no un-noised update ever leaves any phone.
+
+3. **Global FedAvg Step**:
+   The server updates the global parameters using the server learning rate $\eta_{\text{server}} = 2.0$ (`config.SERVER_LR`):
+   $$\Theta_{\text{global}}^{(t+1)} = \Theta_{\text{global}}^{(t)} + \eta_{\text{server}} \times \left( \frac{1}{K} \sum_{i=1}^K \Delta \Theta_i \right)$$
+
+4. **Federated Evaluation Gate**:
+   Each client tests the updated $\Theta_{\text{global}}^{(t+1)}$ against its private validation split and transmits an $11 \times 11$ confusion matrix. The server sums these matrices to verify:
+   $$\text{Accuracy} \ge 88\%, \quad \text{Macro-F1} \ge 0.80$$
+   Only when these gates pass is the global model accepted for distillation and rollout.
+
+---
+
+## 1.9 Comprehensive Dashboard Metrics Catalogue & Analytical Significance
+
+The dashboard is structured across three dedicated views (`/`, `/analytics`, `/compare`). Below is the complete catalogue of information surfaced and the business/financial significance of each:
+
+### 1. Main Dashboard (`/`) — Fleet Executive Overview
+
+| Metric / Chart | What it displays | Analytical & Business Significance |
+| :--- | :--- | :--- |
+| **Fleet Spend & Income** | Aggregate spending, total income, and net fleet savings. | Measures macro liquidity and fleet-wide savings rate ($\frac{\text{Income} - \text{Spend}}{\text{Income}}$). Indicates whether the consumer base is in net accumulation or debt expansion. |
+| **Anomaly Counter** | Total count of flagged statistical spend outliers across all devices. | Early warning for systemic macro-economic shocks, inflation spikes, or card fraud waves across merchant categories. |
+| **Share of Wallet (Category Breakdown)** | Bar & donut charts of spend volume across all 11 categories. | Reveals discretionary vs. non-discretionary wallet share. Enables consumer spending benchmarking and merchant category targeting. |
+| **Regional Economic Rollup** | Spend, income, and average spend per device across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, and Pune. | Identifies geographic purchasing power disparity, cost-of-living differences, and regional penetration opportunities. |
+| **Diurnal Spending Curve (24 Hours)** | 24-bin histogram of spend amounts by hour of the day. | Identifies peak commerce windows: lunch surges (12–2 PM), evening dining/shopping peaks (8–10 PM), and off-peak baseline activity. |
+| **Day of Week Profile (7 Days)** | Spend distribution from Monday to Sunday. | Quantifies the **Weekend Surge Ratio**: evaluates how much discretionary spending shifts toward weekends vs. weekday baseline essentials. |
+| **Federated Accuracy vs. $\epsilon$ Curve** | Round-by-round global classification accuracy plotted against cumulative Rényi-DP privacy spend ($\epsilon$). | Proves model convergence and validates that accuracy reaches $\ge 90\%$ while staying strictly within the agreed privacy budget ($\epsilon \le 6.0$). |
+| **Federated Exchange Table** | Exact $L_2$ norms ($\|\Delta W\|_2$, $\|\Delta b\|_2$, total update norm) transmitted per participating device in the latest round. | **Cryptographic Transparency Panel**: Mathematically demonstrates that zero raw transactions or merchant strings were transmitted; only bounded parameter deltas crossed the network. |
+| **Group-Split Settlement Metrics** | Total split events, volume settled, reciprocity rate, and average settlement days. | Quantifies social financial behavior: how quickly friend groups settle dinner/rent splits, peer trust dynamics, and unsettled debt risks. |
+
+---
+
+### 2. Behavioural Analytics Page (`/analytics`) — Deep Population Analytics
+
+| Metric / Chart | What it displays | Analytical & Business Significance |
+| :--- | :--- | :--- |
+| **Model Evaluation Gates** | Consolidated PASS/REVIEW cards for Accuracy ($\ge 88\%$), Anomaly AUC ($\ge 0.75$), Forecast MAPE ($\le 15\%$), and Latency ($\le 500\text{ ms}$). | Operational MLOps governance gate preventing degraded models from ever shipping to consumer devices. |
+| **Category Economics & Gini** | Per-category mean spend, standard deviation, and category Gini coefficient. | Measures consumption inequality: whether category spend is concentrated among a few high-rollers (high Gini) or evenly distributed (low Gini). |
+| **Merchant Leaderboard & HHI** | Top merchants by spend/volume and the Herfindahl-Hirschman Index (HHI). | Evaluates merchant concentration: determines whether a spending category is monopolized by a few dominant players (e.g. Swiggy/Zomato) or fragmented. |
+| **Transaction Amount Percentiles** | P10, P25, P50 (median), P75, P90, P99 amount distribution. | Maps payment sizing: differentiates between micro-transactions (UPI tea/snacks) and fat-tailed high-ticket purchases (appliances/rent). |
+| **Salary-Day Effect Index** | Spend velocity spike during the first 5 days of the month vs. month-end baseline. | Measures consumer paycheck-to-paycheck dependency: a high salary spike indicates tight cashflow constraints where users delay purchases until payday. |
+| **Inter-Transaction Gap** | Mean and median hours between consecutive transactions. | Tracks wallet engagement frequency: lower gaps indicate high-frequency daily engagement (UPI lifestyle). |
+| **Category Correlation Matrix** | Pearson correlation grid across categories (e.g. Shopping vs. Entertainment). | Identifies cross-category lifestyle elasticities (e.g. users who spend heavily on Dining also spend heavily on Entertainment). |
+| **$K$-Means Behavioural Cohorts** | 4 unsupervised user clusters derived from normalized discretionary spend shares. | Segments the user population into actionable personas: *Frugal Savers*, *Lifestyle & Entertainment Enthusiasts*, *Commuter Professionals*, and *Rent-Heavy Urbanites*. |
+
+---
+
+### 3. Data Reconciliation Page (`/compare`) — Ground-Truth & A/B Benchmark
+
+| Metric / Table | What it displays | Analytical & Business Significance |
+| :--- | :--- | :--- |
+| **Reconciliation Table** | Ground-truth fleet totals side-by-side with dashboard aggregated outputs. | Validates that aggregation algorithms introduce zero data leakage or mathematical corruption (matches to rounding). |
+| **Local-Only vs. Federated A/B Matrix** | Accuracy of 100 devices training purely on local data vs. collaborative Federated Learning. | **Proves the ROI of Federation**: Shows an empirical **+7.8% to +8.5% accuracy gain**, demonstrating that collaboration dramatically improves edge intelligence without compromising privacy. |
+
+---
+
+## 1.10 Advanced Dashboard Extensions, Visualizations & Deep Analysis Proposals
+
+To transform the current dashboard from a prototype into an enterprise-grade financial intelligence platform, the following **7 high-impact visualization modules** are proposed:
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                    PROPOSED ADVANCED DASHBOARD VISUALIZATIONS                   │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│ 1. Dynamic Cohort Migration & Sankey Transition Flow                            │
+│ 2. Interactive Force-Directed Relational Settlement & Debt Graph (D3.js)        │
+│ 3. Category Cross-Price Elasticity & Substitution Heatmap                       │
+│ 4. Regional Purchasing Power & Hedonic Inflation Tracking Index                 │
+│ 5. Cashflow Fragility & Early-Warning Month-End Exhaustion Heatmap              │
+│ 6. Interactive Counterfactual "What-If" Policy & Budget Simulator               │
+│ 7. Federated Convergence & Client Gradient Drift Radar                          │
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 1. Dynamic Cohort Migration & Sankey Transition Flow
+- **Concept**: A multi-stage Sankey diagram tracking how individual users transition between behavioural cohorts over consecutive months (e.g., from *Frugal Saver* in January $\to$ *Lifestyle Spender* in February $\to$ *Debt-Stressed* in March).
+- **Deep Analysis**: Reveals financial lifecycle evolution, identifying life events (job transitions, relocations, seasonal festival surges) based purely on shift in spend profile.
+
+### 2. Interactive Force-Directed Relational Settlement & Debt Graph
+- **Concept**: Replace static tabular metrics with an interactive D3.js or Cytoscape force-directed graph of user-tagged group splits.
+  - Nodes: Anonymized device hashes sized by total volume.
+  - Directed Edges: Colored by settlement status (green = settled, red = pending debt, width = transaction volume).
+- **Deep Analysis**: Detects directional debt cycles ($A \to B \to C \to A$), highlights central settlement hubs (the "group treasurer" who always pays upfront), and models group repayment default risk.
+
+### 3. Category Cross-Price Elasticity & Substitution Matrix
+- **Concept**: A correlation and elasticity heatmap tracking how a price increase in one essential category (e.g. Fuel / Utilities surging by 15%) forces a contraction in discretionary categories (e.g. Dining Out dropping by 22%).
+- **Deep Analysis**: Essential for retail banks and credit card issuers to anticipate which merchant categories will see drop-offs during inflationary cycles.
+
+### 4. Regional Purchasing Power & Hedonic Inflation Tracking Index
+- **Concept**: Track the median cost of a standardized consumer basket (staple groceries + commute + utility run-rate) across all 6 regions over time.
+- **Deep Analysis**: Produces a real-time, ground-up city-wise inflation index weeks before government CPI reports are published.
+
+### 5. Cashflow Fragility & Early-Warning Month-End Exhaustion Heatmap
+- **Concept**: A calendar risk heatmap predicting the probability of cashflow exhaustion before the 25th of each month based on early-month burn rate velocity.
+- **Deep Analysis**: Powers proactive in-app budgeting interventions (e.g. *"At your current burn rate, your discretionary budget will be exhausted 8 days before payday"*).
+
+### 6. Interactive Counterfactual "What-If" Policy & Budget Simulator
+- **Concept**: An interactive parameter simulation slider on `/analytics` allowing product managers and data scientists to test hypothetical macro scenarios:
+  - *"What if weekend dining spend decreases by 10%?"*
+  - *"What if fuel prices increase by 12%?"*
+- **Deep Analysis**: Recalculates projected savings rates, category shares, and cohort re-allocations instantly across the fleet.
+
+### 7. Federated Convergence & Client Gradient Drift Radar
+- **Concept**: A multi-axis radar chart showing gradient variance, non-IID skewness, and local training loss across participating regions.
+- **Deep Analysis**: Provides real-time visibility into whether model updates from Mumbai or Bengaluru are diverging from the global consensus, enabling automated adjustment of stratified client sampling weights.
 
 ---
 
