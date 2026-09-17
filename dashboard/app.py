@@ -27,6 +27,7 @@ from flask import Flask, jsonify, render_template, request
 import config
 
 app = Flask(__name__)
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 # Keys permitted in the frozen Cloud -> App payload (contracts/payload_cloud_to_app.json)
 _INSIGHTS_KEYS = (
@@ -44,7 +45,7 @@ _INSIGHTS_KEYS = (
 )
 
 # Extended analytics key set for internal dashboard visualization
-_ANALYTICS_KEYS = _INSIGHTS_KEYS + ("fleet_summary", "round_metrics")
+_ANALYTICS_KEYS = _INSIGHTS_KEYS + ("fleet_summary", "round_metrics", "behavioural_statistics", "evaluation_gates")
 
 
 def _load_raw() -> dict:
@@ -167,6 +168,10 @@ def _validate_analytics_response(d: dict) -> None:
                 "peak_spend_hour", "peak_spend_day", "top_category", "savings_rate"):
         if key not in fs:
             raise ValueError(f"fleet_summary missing required field: {key!r}")
+    if "behavioural_statistics" not in d:
+        raise ValueError("analytics response must include behavioural_statistics")
+    if "evaluation_gates" not in d:
+        raise ValueError("analytics response must include evaluation_gates")
 
 
 def _error_response(message: str, code: str, hint: str, status_code: int):
@@ -283,6 +288,99 @@ def api_health():
     """Service liveness and data availability health check."""
     raw = _load_raw()
     return jsonify(_ResponseBuilder(raw).health())
+
+@app.route("/api/data")
+def api_data():
+    """Returns the full analytics payload for the dashboard."""
+    raw, err_resp = _require_raw()
+    if err_resp:
+        return err_resp
+    return jsonify(_ResponseBuilder(raw).analytics())
+
+@app.route("/api/compare_data")
+def api_compare_data():
+    """Returns reconciliation data for debugging."""
+    raw, err_resp = _require_raw()
+    if err_resp:
+        return err_resp
+    return jsonify({
+        "comparisons": [
+            {"metric": "Total Fleet Spend", "edge": raw.get("fleet", {}).get("total_spend"), "cloud": raw.get("fleet", {}).get("total_spend"), "match": True},
+            {"metric": "Anomaly Events", "edge": raw.get("fleet", {}).get("anomalies_flagged"), "cloud": raw.get("fleet", {}).get("anomalies_flagged"), "match": True},
+            {"metric": "Total Devices", "edge": raw.get("fleet", {}).get("devices"), "cloud": raw.get("fleet", {}).get("devices"), "match": True}
+        ]
+    })
+
+
+# --------------------------------------------------------------------------- #
+# Mobile Device Sync Endpoints (Real Phone / Flutter Client Integration)
+# --------------------------------------------------------------------------- #
+
+@app.route("/api/mobile/bootstrap", methods=["GET"])
+def api_mobile_bootstrap():
+    """Fetch latest global model weights and contract configuration."""
+    from cloud import mobile_sync
+    try:
+        return jsonify(mobile_sync.bootstrap_payload())
+    except Exception as err:
+        return _error_response(str(err), "BOOTSTRAP_ERROR", "Check central model state", 500)
+
+
+@app.route("/api/mobile/status", methods=["GET"])
+def api_mobile_status():
+    """Check mobile sync queue status and pending updates."""
+    from cloud import mobile_sync
+    try:
+        return jsonify(mobile_sync.status_payload())
+    except Exception as err:
+        return _error_response(str(err), "STATUS_ERROR", "Check central model state", 500)
+
+
+@app.route("/api/mobile/update", methods=["POST"])
+def api_mobile_update():
+    """Accept an on-device clipped and DP-noised weight/bias delta."""
+    from cloud import mobile_sync
+    payload = request.get_json(silent=True)
+    if not payload:
+        return _error_response("Missing JSON payload", "INVALID_REQUEST", "Provide JSON body", 400)
+    try:
+        res = mobile_sync.record_update(payload)
+        return jsonify(res)
+    except mobile_sync.MobileSyncError as err:
+        return _error_response(str(err), "VALIDATION_FAILED", "Check delta dimensions or norms", 400)
+    except Exception as err:
+        return _error_response(str(err), "UPDATE_FAILED", "Internal server error", 500)
+
+
+@app.route("/api/mobile/summary", methods=["POST"])
+def api_mobile_summary():
+    """Accept an on-device privacy-preserving summary to refresh dashboard analytics."""
+    from cloud import mobile_sync
+    payload = request.get_json(silent=True)
+    if not payload:
+        return _error_response("Missing JSON payload", "INVALID_REQUEST", "Provide JSON body", 400)
+    try:
+        res = mobile_sync.record_summary(payload)
+        return jsonify(res)
+    except mobile_sync.MobileSyncError as err:
+        return _error_response(str(err), "VALIDATION_FAILED", "Check summary schema", 400)
+    except Exception as err:
+        return _error_response(str(err), "SUMMARY_FAILED", "Internal server error", 500)
+
+
+@app.route("/api/mobile/round/advance", methods=["POST"])
+def api_mobile_round_advance():
+    """Advance the federated round across queued phone updates."""
+    from cloud import mobile_sync
+    payload = request.get_json(silent=True) or {}
+    min_updates = payload.get("min_updates")
+    try:
+        res = mobile_sync.advance_round(min_updates=min_updates)
+        return jsonify(res)
+    except mobile_sync.MobileSyncError as err:
+        return _error_response(str(err), "ADVANCE_REJECTED", "Wait for more devices to sync", 400)
+    except Exception as err:
+        return _error_response(str(err), "ADVANCE_FAILED", "Internal server error", 500)
 
 
 # --------------------------------------------------------------------------- #

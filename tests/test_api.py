@@ -82,6 +82,18 @@ def _sample_payload() -> dict:
             "top_category": "Rent",
             "savings_rate": 0.15,
         },
+        "behavioural_statistics": {
+            "gini_coefficient": 0.42,
+            "merchant_hhi": {"overall": 1200},
+            "salary_day_effect": {"salary_week_ratio": 1.45},
+            "cross_price_elasticity": {},
+            "behavioural_cohorts": [],
+        },
+        "evaluation_gates": {
+            "accuracy": {"val": 0.8959, "threshold": 0.88, "passed": True},
+            "macro_f1": {"val": 0.87, "threshold": 0.80, "passed": True},
+            "distilled_latency_ms": {"val": 0.011, "threshold": 500, "passed": True},
+        },
         "model_package_data": {"W": [], "b": []},
     }
 

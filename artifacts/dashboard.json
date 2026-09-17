@@ -1,0 +1,3135 @@
+{
+  "behavioural_statistics": {
+    "amount_distribution": {
+      "device_mean_txn_percentiles": {
+        "p25": 1046.66,
+        "p50": 1106.55,
+        "p75": 1209.37,
+        "p90": 1305.33
+      },
+      "device_median_txn_percentiles": {
+        "p25": 380.56,
+        "p50": 406.1,
+        "p75": 445.1,
+        "p90": 529.72
+      },
+      "fleet_weighted_mean_txn": 1110.14
+    },
+    "anomaly_overview": {
+      "anomaly_rate_per_1000_txns": 23.12,
+      "devices_with_measurable_auc": 100,
+      "gate_passed": true,
+      "gate_target": 0.75,
+      "mean_local_auc": 0.9997,
+      "total_anomalies": 477
+    },
+    "benchmark_standards": {
+      "differential_privacy": {
+        "benchmark_source": "Dwork & Roth (2014) Algorithmic Foundations of Differential Privacy",
+        "budget": 6.0,
+        "epsilon": 6.007,
+        "interpretation": "Cumulative privacy loss budget exhausted",
+        "max_adversary_advantage_pct": 99.8,
+        "status": "BUDGET_EXHAUSTED"
+      },
+      "gini": {
+        "benchmark_source": "UN & World Bank Socio-Economic Inequality Standards",
+        "interpretation": "Low Expenditure Disparity (Equitable Distribution)",
+        "status": "PASS",
+        "value": 0.0711
+      },
+      "hhi": {
+        "benchmark_source": "US DOJ & FTC Horizontal Merger Guidelines (2023 Revision)",
+        "interpretation": "Unconcentrated (Healthy Competitive Merchant Diversity)",
+        "status": "PASS",
+        "value": 1071.5
+      }
+    },
+    "cashflow_fragility": {
+      "mean_early_burn_velocity_pct": 34.0,
+      "median_runway_days": 45.0,
+      "regulatory_framework": "Basel III Liquidity Framework & RBI Household Buffer Guidance",
+      "tier_counts": {
+        "Critical": 14,
+        "Moderate": 42,
+        "Resilient": 10,
+        "Vulnerable": 34
+      },
+      "tier_percentages": {
+        "Critical": 14.0,
+        "Moderate": 42.0,
+        "Resilient": 10.0,
+        "Vulnerable": 34.0
+      }
+    },
+    "category_correlation": {
+      "top_negative_pairs": [
+        {
+          "category_a": "Shopping",
+          "category_b": "Rent",
+          "correlation": -0.651
+        },
+        {
+          "category_a": "Shopping",
+          "category_b": "Utilities",
+          "correlation": -0.587
+        },
+        {
+          "category_a": "Groceries",
+          "category_b": "Shopping",
+          "correlation": -0.366
+        },
+        {
+          "category_a": "Shopping",
+          "category_b": "Transfer",
+          "correlation": -0.288
+        },
+        {
+          "category_a": "Food",
+          "category_b": "Groceries",
+          "correlation": -0.279
+        }
+      ],
+      "top_positive_pairs": [
+        {
+          "category_a": "Utilities",
+          "category_b": "Rent",
+          "correlation": 0.71
+        },
+        {
+          "category_a": "Rent",
+          "category_b": "Transfer",
+          "correlation": 0.233
+        },
+        {
+          "category_a": "Food",
+          "category_b": "Entertainment",
+          "correlation": 0.196
+        },
+        {
+          "category_a": "Utilities",
+          "category_b": "Transfer",
+          "correlation": 0.19
+        },
+        {
+          "category_a": "Food",
+          "category_b": "Utilities",
+          "correlation": 0.18
+        }
+      ]
+    },
+    "category_statistics": [
+      {
+        "category": "Rent",
+        "devices_using": 100,
+        "gini_across_devices": 0.0213,
+        "mean_per_device": 90082.17,
+        "share_of_wallet_pct": 40.32,
+        "std_across_devices": 3386.8,
+        "total": 9008216.83
+      },
+      {
+        "category": "Shopping",
+        "devices_using": 100,
+        "gini_across_devices": 0.234,
+        "mean_per_device": 47912.04,
+        "share_of_wallet_pct": 21.44,
+        "std_across_devices": 19996.55,
+        "total": 4791204.36
+      },
+      {
+        "category": "Groceries",
+        "devices_using": 100,
+        "gini_across_devices": 0.2466,
+        "mean_per_device": 26749.34,
+        "share_of_wallet_pct": 11.97,
+        "std_across_devices": 11862.05,
+        "total": 2674934.41
+      },
+      {
+        "category": "Food",
+        "devices_using": 100,
+        "gini_across_devices": 0.23,
+        "mean_per_device": 14783.14,
+        "share_of_wallet_pct": 6.62,
+        "std_across_devices": 6164.13,
+        "total": 1478314.24
+      },
+      {
+        "category": "Health",
+        "devices_using": 100,
+        "gini_across_devices": 0.234,
+        "mean_per_device": 11506.77,
+        "share_of_wallet_pct": 5.15,
+        "std_across_devices": 4866.5,
+        "total": 1150677.27
+      },
+      {
+        "category": "Entertainment",
+        "devices_using": 100,
+        "gini_across_devices": 0.2051,
+        "mean_per_device": 8461.17,
+        "share_of_wallet_pct": 3.79,
+        "std_across_devices": 3084.86,
+        "total": 846116.55
+      },
+      {
+        "category": "Transport",
+        "devices_using": 100,
+        "gini_across_devices": 0.2405,
+        "mean_per_device": 7880.76,
+        "share_of_wallet_pct": 3.53,
+        "std_across_devices": 3312.26,
+        "total": 788076.29
+      },
+      {
+        "category": "Misc",
+        "devices_using": 100,
+        "gini_across_devices": 0.269,
+        "mean_per_device": 6651.62,
+        "share_of_wallet_pct": 2.98,
+        "std_across_devices": 3263.25,
+        "total": 665162.34
+      },
+      {
+        "category": "Transfer",
+        "devices_using": 100,
+        "gini_across_devices": 0.2176,
+        "mean_per_device": 5914.53,
+        "share_of_wallet_pct": 2.65,
+        "std_across_devices": 2241.61,
+        "total": 591452.76
+      },
+      {
+        "category": "Utilities",
+        "devices_using": 100,
+        "gini_across_devices": 0.0567,
+        "mean_per_device": 3495.4,
+        "share_of_wallet_pct": 1.56,
+        "std_across_devices": 349.75,
+        "total": 349540.17
+      }
+    ],
+    "cohort_segmentation": {
+      "cohorts": [
+        {
+          "avg_savings_rate_pct": 9.95,
+          "avg_spend": 233458.34,
+          "cohort_id": 0,
+          "label": "Shopping & Misc-over-indexed spenders",
+          "size": 31,
+          "top_categories": [
+            "Shopping",
+            "Misc"
+          ]
+        },
+        {
+          "avg_savings_rate_pct": 11.97,
+          "avg_spend": 226644.8,
+          "cohort_id": 1,
+          "label": "Groceries & Health-over-indexed spenders",
+          "size": 30,
+          "top_categories": [
+            "Groceries",
+            "Health"
+          ]
+        },
+        {
+          "avg_savings_rate_pct": 20.76,
+          "avg_spend": 206244.62,
+          "cohort_id": 2,
+          "label": "Misc & Food-over-indexed spenders",
+          "size": 20,
+          "top_categories": [
+            "Misc",
+            "Food"
+          ]
+        },
+        {
+          "avg_savings_rate_pct": 14.53,
+          "avg_spend": 220118.44,
+          "cohort_id": 3,
+          "label": "Health & Food-over-indexed spenders",
+          "size": 19,
+          "top_categories": [
+            "Health",
+            "Food"
+          ]
+        }
+      ],
+      "k": 4
+    },
+    "cross_price_elasticity": {
+      "categories": [
+        "Food",
+        "Groceries",
+        "Transport",
+        "Shopping",
+        "Utilities",
+        "Entertainment",
+        "Health",
+        "Rent",
+        "Misc"
+      ],
+      "economic_framework": "Almost Ideal Demand System (AIDS) cross-budget share sensitivity",
+      "matrix": [
+        [
+          1.0,
+          -0.279,
+          -0.171,
+          -0.275,
+          0.18,
+          0.196,
+          -0.02,
+          0.107,
+          0.056
+        ],
+        [
+          -0.279,
+          1.0,
+          -0.02,
+          -0.366,
+          -0.089,
+          -0.126,
+          -0.134,
+          -0.194,
+          -0.036
+        ],
+        [
+          -0.171,
+          -0.02,
+          1.0,
+          -0.106,
+          -0.01,
+          -0.023,
+          -0.022,
+          -0.056,
+          0.09
+        ],
+        [
+          -0.275,
+          -0.366,
+          -0.106,
+          1.0,
+          -0.587,
+          -0.151,
+          -0.158,
+          -0.651,
+          -0.009
+        ],
+        [
+          0.18,
+          -0.089,
+          -0.01,
+          -0.587,
+          1.0,
+          -0.028,
+          -0.038,
+          0.71,
+          0.1
+        ],
+        [
+          0.196,
+          -0.126,
+          -0.023,
+          -0.151,
+          -0.028,
+          1.0,
+          -0.041,
+          -0.018,
+          -0.082
+        ],
+        [
+          -0.02,
+          -0.134,
+          -0.022,
+          -0.158,
+          -0.038,
+          -0.041,
+          1.0,
+          0.017,
+          -0.198
+        ],
+        [
+          0.107,
+          -0.194,
+          -0.056,
+          -0.651,
+          0.71,
+          -0.018,
+          0.017,
+          1.0,
+          -0.149
+        ],
+        [
+          0.056,
+          -0.036,
+          0.09,
+          -0.009,
+          0.1,
+          -0.082,
+          -0.198,
+          -0.149,
+          1.0
+        ]
+      ],
+      "top_complements": [
+        {
+          "category_a": "Utilities",
+          "category_b": "Rent",
+          "classification": "Complement (Co-Moving)",
+          "elasticity_coef": 0.71
+        },
+        {
+          "category_a": "Food",
+          "category_b": "Entertainment",
+          "classification": "Complement (Co-Moving)",
+          "elasticity_coef": 0.196
+        },
+        {
+          "category_a": "Food",
+          "category_b": "Utilities",
+          "classification": "Complement (Co-Moving)",
+          "elasticity_coef": 0.18
+        },
+        {
+          "category_a": "Food",
+          "category_b": "Rent",
+          "classification": "Independent",
+          "elasticity_coef": 0.107
+        },
+        {
+          "category_a": "Utilities",
+          "category_b": "Misc",
+          "classification": "Independent",
+          "elasticity_coef": 0.1
+        }
+      ],
+      "top_substitutes": [
+        {
+          "category_a": "Shopping",
+          "category_b": "Rent",
+          "classification": "Substitute (Crowding-Out)",
+          "elasticity_coef": -0.651
+        },
+        {
+          "category_a": "Shopping",
+          "category_b": "Utilities",
+          "classification": "Substitute (Crowding-Out)",
+          "elasticity_coef": -0.587
+        },
+        {
+          "category_a": "Groceries",
+          "category_b": "Shopping",
+          "classification": "Substitute (Crowding-Out)",
+          "elasticity_coef": -0.366
+        },
+        {
+          "category_a": "Food",
+          "category_b": "Groceries",
+          "classification": "Substitute (Crowding-Out)",
+          "elasticity_coef": -0.279
+        },
+        {
+          "category_a": "Food",
+          "category_b": "Shopping",
+          "classification": "Substitute (Crowding-Out)",
+          "elasticity_coef": -0.275
+        }
+      ]
+    },
+    "forecast_overview": {
+      "gate_passed": false,
+      "gate_target_pct": 15.0,
+      "mean_mape_pct": 1207.52,
+      "median_mape_pct": 100.0
+    },
+    "frequency_patterns": {
+      "avg_inter_txn_gap_days": 0.72,
+      "avg_recurring_monthly": 22618.25,
+      "avg_transactions_per_device": 206.3,
+      "recurring_share_of_income_pct": 8.73
+    },
+    "inequality": {
+      "income_gini": 0.0213,
+      "spend_gini": 0.0711
+    },
+    "regional_ppp": [
+      {
+        "cost_tier": "Moderate Cost",
+        "devices": 21,
+        "living_cost_premium_pct": 2.8,
+        "mean_discretionary_spend": 62491.67,
+        "mean_essential_spend": 158870.0,
+        "mean_nominal_income": 256169.77,
+        "ppp_price_index": 102.8,
+        "real_purchasing_power_surplus": 60789.56,
+        "region": "Hyderabad"
+      },
+      {
+        "cost_tier": "Moderate Cost",
+        "devices": 27,
+        "living_cost_premium_pct": 1.0,
+        "mean_discretionary_spend": 63579.73,
+        "mean_essential_spend": 156113.21,
+        "mean_nominal_income": 261589.68,
+        "ppp_price_index": 101.0,
+        "real_purchasing_power_surplus": 62950.22,
+        "region": "Bengaluru"
+      },
+      {
+        "cost_tier": "Moderate Cost",
+        "devices": 11,
+        "living_cost_premium_pct": 0.0,
+        "mean_discretionary_spend": 61898.06,
+        "mean_essential_spend": 154481.66,
+        "mean_nominal_income": 255761.12,
+        "ppp_price_index": 100.0,
+        "real_purchasing_power_surplus": 61898.06,
+        "region": "Mumbai"
+      },
+      {
+        "cost_tier": "Moderate Cost",
+        "devices": 13,
+        "living_cost_premium_pct": -0.6,
+        "mean_discretionary_spend": 54580.83,
+        "mean_essential_spend": 153629.34,
+        "mean_nominal_income": 261121.66,
+        "ppp_price_index": 99.4,
+        "real_purchasing_power_surplus": 54910.29,
+        "region": "Pune"
+      },
+      {
+        "cost_tier": "Moderate Cost",
+        "devices": 13,
+        "living_cost_premium_pct": -0.8,
+        "mean_discretionary_spend": 63604.34,
+        "mean_essential_spend": 153236.2,
+        "mean_nominal_income": 255090.99,
+        "ppp_price_index": 99.2,
+        "real_purchasing_power_surplus": 64117.28,
+        "region": "Delhi"
+      },
+      {
+        "cost_tier": "Moderate Cost",
+        "devices": 15,
+        "living_cost_premium_pct": -4.6,
+        "mean_discretionary_spend": 70414.64,
+        "mean_essential_spend": 147325.48,
+        "mean_nominal_income": 262300.65,
+        "ppp_price_index": 95.4,
+        "real_purchasing_power_surplus": 73809.9,
+        "region": "Chennai"
+      }
+    ],
+    "regional_statistics": [
+      {
+        "devices": 21,
+        "mean_spend": 227150.85,
+        "region": "Hyderabad",
+        "std_spend": 31223.3,
+        "z_score_vs_population": 0.132
+      },
+      {
+        "devices": 27,
+        "mean_spend": 225915.66,
+        "region": "Bengaluru",
+        "std_spend": 24939.51,
+        "z_score_vs_population": 0.088
+      },
+      {
+        "devices": 15,
+        "mean_spend": 223672.15,
+        "region": "Chennai",
+        "std_spend": 28565.47,
+        "z_score_vs_population": 0.008
+      },
+      {
+        "devices": 13,
+        "mean_spend": 223655.02,
+        "region": "Delhi",
+        "std_spend": 30958.29,
+        "z_score_vs_population": 0.008
+      },
+      {
+        "devices": 11,
+        "mean_spend": 221579.51,
+        "region": "Mumbai",
+        "std_spend": 31067.27,
+        "z_score_vs_population": -0.066
+      },
+      {
+        "devices": 13,
+        "mean_spend": 213371.73,
+        "region": "Pune",
+        "std_spend": 19236.54,
+        "z_score_vs_population": -0.358
+      }
+    ],
+    "savings_analysis": {
+      "n_devices_with_income": 100,
+      "p25": 6.11,
+      "p50": 14.28,
+      "p75": 23.3,
+      "p90": 26.96,
+      "population_mean_savings_rate_pct": 13.59
+    },
+    "timing_patterns": {
+      "peak_hour": 20,
+      "peak_hour_amount": 2085642.5,
+      "peak_weekday": "Sat",
+      "salary_day_top_days": [
+        {
+          "amount": 904429.09,
+          "day_of_month": 14
+        },
+        {
+          "amount": 904257.8,
+          "day_of_month": 28
+        },
+        {
+          "amount": 893022.78,
+          "day_of_month": 12
+        },
+        {
+          "amount": 873779.27,
+          "day_of_month": 13
+        },
+        {
+          "amount": 840464.96,
+          "day_of_month": 29
+        }
+      ],
+      "weekend_share_pct": 29.25
+    },
+    "vendor_leaderboard": {
+      "concentration_hhi": 1071.5,
+      "n_unique_vendors_observed": 41,
+      "note": "Approximate \u2014 each device reports only its top 12 vendors by spend/frequency.",
+      "top_by_frequency": [
+        {
+          "count": 666,
+          "vendor": "Chaayos"
+        },
+        {
+          "count": 613,
+          "vendor": "Third Wave Coffee"
+        },
+        {
+          "count": 611,
+          "vendor": "Dominos"
+        },
+        {
+          "count": 584,
+          "vendor": "Swiggy"
+        },
+        {
+          "count": 546,
+          "vendor": "Zomato"
+        },
+        {
+          "count": 505,
+          "vendor": "KFC"
+        },
+        {
+          "count": 480,
+          "vendor": "Ola"
+        },
+        {
+          "count": 434,
+          "vendor": "Reliance Fresh"
+        },
+        {
+          "count": 428,
+          "vendor": "Uber"
+        },
+        {
+          "count": 423,
+          "vendor": "Blinkit"
+        },
+        {
+          "count": 423,
+          "vendor": "BigBasket"
+        },
+        {
+          "count": 418,
+          "vendor": "IndianOil"
+        },
+        {
+          "count": 389,
+          "vendor": "Zepto"
+        },
+        {
+          "count": 374,
+          "vendor": "HPCL"
+        },
+        {
+          "count": 373,
+          "vendor": "DMart"
+        }
+      ],
+      "top_by_spend": [
+        {
+          "amount": 3582754.98,
+          "vendor": "NestAway"
+        },
+        {
+          "amount": 3161266.52,
+          "vendor": "Landlord UPI"
+        },
+        {
+          "amount": 2264195.33,
+          "vendor": "NoBroker Rent"
+        },
+        {
+          "amount": 957676.28,
+          "vendor": "Flipkart"
+        },
+        {
+          "amount": 949901.87,
+          "vendor": "Amazon"
+        },
+        {
+          "amount": 917192.29,
+          "vendor": "Ajio"
+        },
+        {
+          "amount": 911954.18,
+          "vendor": "Croma"
+        },
+        {
+          "amount": 871848.97,
+          "vendor": "Myntra"
+        },
+        {
+          "amount": 505537.77,
+          "vendor": "Split Settle"
+        },
+        {
+          "amount": 463146.85,
+          "vendor": "BigBasket"
+        },
+        {
+          "amount": 462036.46,
+          "vendor": "Reliance Fresh"
+        },
+        {
+          "amount": 459719.21,
+          "vendor": "Blinkit"
+        },
+        {
+          "amount": 432562.86,
+          "vendor": "Zepto"
+        },
+        {
+          "amount": 421984.16,
+          "vendor": "DMart"
+        },
+        {
+          "amount": 137409.9,
+          "vendor": "Cult Fit"
+        }
+      ]
+    }
+  },
+  "category_breakdown": [
+    {
+      "amount": 1478314.24,
+      "category": "Food"
+    },
+    {
+      "amount": 2674934.41,
+      "category": "Groceries"
+    },
+    {
+      "amount": 788076.29,
+      "category": "Transport"
+    },
+    {
+      "amount": 4791204.36,
+      "category": "Shopping"
+    },
+    {
+      "amount": 349540.17,
+      "category": "Utilities"
+    },
+    {
+      "amount": 846116.55,
+      "category": "Entertainment"
+    },
+    {
+      "amount": 1150677.27,
+      "category": "Health"
+    },
+    {
+      "amount": 9008216.83,
+      "category": "Rent"
+    },
+    {
+      "amount": 591452.76,
+      "category": "Transfer"
+    },
+    {
+      "amount": 665162.34,
+      "category": "Misc"
+    }
+  ],
+  "day_of_week": [
+    {
+      "amount": 3112767.55,
+      "day": "Mon"
+    },
+    {
+      "amount": 3249069.75,
+      "day": "Tue"
+    },
+    {
+      "amount": 3046057.12,
+      "day": "Wed"
+    },
+    {
+      "amount": 3314784.78,
+      "day": "Thu"
+    },
+    {
+      "amount": 3085991.01,
+      "day": "Fri"
+    },
+    {
+      "amount": 3345065.88,
+      "day": "Sat"
+    },
+    {
+      "amount": 3189959.13,
+      "day": "Sun"
+    }
+  ],
+  "evaluation_gates": {
+    "accuracy": {
+      "passed": true,
+      "target": 0.88,
+      "value": 0.8905
+    },
+    "anomaly_auc": {
+      "passed": true,
+      "target": 0.75,
+      "value": 0.9997
+    },
+    "distilled_latency_ms": {
+      "passed": true,
+      "target": 500,
+      "value": 0.007
+    },
+    "forecast_mape_pct": {
+      "passed": false,
+      "target": 15.0,
+      "value": 100.0
+    },
+    "macro_f1": {
+      "passed": false,
+      "target": 0.85,
+      "value": 0.8053
+    }
+  },
+  "federated": {
+    "accuracy_target": 0.88,
+    "cumulative_epsilon": 6.007,
+    "delta": 1e-05,
+    "final_accuracy": 0.8905,
+    "no_rounds": false,
+    "noise_multiplier": 1.2,
+    "round_metrics": {
+      "accuracy_trend": "improving",
+      "best_accuracy": 0.9131,
+      "budget_exhausted": true,
+      "final_accuracy": 0.8905,
+      "final_epsilon": 6.007,
+      "gate_pass_rate": 0.5,
+      "region_participation": {
+        "Bengaluru": 60,
+        "Chennai": 59,
+        "Delhi": 60,
+        "Hyderabad": 61,
+        "Mumbai": 58,
+        "Pune": 62
+      },
+      "total_rounds": 18,
+      "valid_rounds": 18,
+      "worst_accuracy": 0.379
+    },
+    "rounds": [
+      {
+        "accuracy": 0.379,
+        "epsilon": 2.564,
+        "gate_passed": false,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 4,
+          "Chennai": 3,
+          "Delhi": 3,
+          "Hyderabad": 3,
+          "Mumbai": 4,
+          "Pune": 3
+        },
+        "round": 1
+      },
+      {
+        "accuracy": 0.537,
+        "epsilon": 3.053,
+        "gate_passed": false,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 4,
+          "Delhi": 3,
+          "Hyderabad": 4,
+          "Mumbai": 3,
+          "Pune": 3
+        },
+        "round": 2
+      },
+      {
+        "accuracy": 0.6351,
+        "epsilon": 3.428,
+        "gate_passed": false,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 4,
+          "Chennai": 3,
+          "Delhi": 3,
+          "Hyderabad": 4,
+          "Mumbai": 3,
+          "Pune": 3
+        },
+        "round": 3
+      },
+      {
+        "accuracy": 0.7816,
+        "epsilon": 3.713,
+        "gate_passed": false,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 4,
+          "Chennai": 3,
+          "Delhi": 3,
+          "Hyderabad": 4,
+          "Mumbai": 3,
+          "Pune": 3
+        },
+        "round": 4
+      },
+      {
+        "accuracy": 0.7852,
+        "epsilon": 3.921,
+        "gate_passed": false,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 3,
+          "Delhi": 3,
+          "Hyderabad": 4,
+          "Mumbai": 3,
+          "Pune": 4
+        },
+        "round": 5
+      },
+      {
+        "accuracy": 0.8472,
+        "epsilon": 4.13,
+        "gate_passed": false,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 3,
+          "Delhi": 3,
+          "Hyderabad": 4,
+          "Mumbai": 3,
+          "Pune": 4
+        },
+        "round": 6
+      },
+      {
+        "accuracy": 0.8702,
+        "epsilon": 4.338,
+        "gate_passed": false,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 4,
+          "Chennai": 3,
+          "Delhi": 3,
+          "Hyderabad": 3,
+          "Mumbai": 4,
+          "Pune": 3
+        },
+        "round": 7
+      },
+      {
+        "accuracy": 0.8685,
+        "epsilon": 4.547,
+        "gate_passed": false,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 3,
+          "Delhi": 3,
+          "Hyderabad": 3,
+          "Mumbai": 4,
+          "Pune": 4
+        },
+        "round": 8
+      },
+      {
+        "accuracy": 0.8856,
+        "epsilon": 4.756,
+        "gate_passed": true,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 3,
+          "Delhi": 3,
+          "Hyderabad": 4,
+          "Mumbai": 3,
+          "Pune": 4
+        },
+        "round": 9
+      },
+      {
+        "accuracy": 0.8964,
+        "epsilon": 4.964,
+        "gate_passed": true,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 4,
+          "Delhi": 3,
+          "Hyderabad": 4,
+          "Mumbai": 3,
+          "Pune": 3
+        },
+        "round": 10
+      },
+      {
+        "accuracy": 0.8895,
+        "epsilon": 5.163,
+        "gate_passed": true,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 4,
+          "Delhi": 3,
+          "Hyderabad": 3,
+          "Mumbai": 3,
+          "Pune": 4
+        },
+        "round": 11
+      },
+      {
+        "accuracy": 0.8784,
+        "epsilon": 5.284,
+        "gate_passed": false,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 4,
+          "Chennai": 3,
+          "Delhi": 4,
+          "Hyderabad": 3,
+          "Mumbai": 3,
+          "Pune": 3
+        },
+        "round": 12
+      },
+      {
+        "accuracy": 0.8889,
+        "epsilon": 5.404,
+        "gate_passed": true,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 4,
+          "Delhi": 4,
+          "Hyderabad": 3,
+          "Mumbai": 3,
+          "Pune": 3
+        },
+        "round": 13
+      },
+      {
+        "accuracy": 0.9111,
+        "epsilon": 5.525,
+        "gate_passed": true,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 3,
+          "Delhi": 4,
+          "Hyderabad": 3,
+          "Mumbai": 3,
+          "Pune": 4
+        },
+        "round": 14
+      },
+      {
+        "accuracy": 0.9131,
+        "epsilon": 5.646,
+        "gate_passed": true,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 3,
+          "Delhi": 3,
+          "Hyderabad": 3,
+          "Mumbai": 4,
+          "Pune": 4
+        },
+        "round": 15
+      },
+      {
+        "accuracy": 0.9046,
+        "epsilon": 5.766,
+        "gate_passed": true,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 4,
+          "Chennai": 3,
+          "Delhi": 4,
+          "Hyderabad": 3,
+          "Mumbai": 3,
+          "Pune": 3
+        },
+        "round": 16
+      },
+      {
+        "accuracy": 0.9043,
+        "epsilon": 5.887,
+        "gate_passed": true,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 4,
+          "Delhi": 4,
+          "Hyderabad": 3,
+          "Mumbai": 3,
+          "Pune": 3
+        },
+        "round": 17
+      },
+      {
+        "accuracy": 0.8905,
+        "epsilon": 6.007,
+        "gate_passed": true,
+        "participants": 20,
+        "regions": {
+          "Bengaluru": 3,
+          "Chennai": 3,
+          "Delhi": 4,
+          "Hyderabad": 3,
+          "Mumbai": 3,
+          "Pune": 4
+        },
+        "round": 18
+      }
+    ],
+    "secure_aggregation": true
+  },
+  "federated_exchange": {
+    "participants": [
+      {
+        "bias_delta_l2": 1.5036,
+        "device": "dev-038",
+        "local_examples": 191,
+        "params_sent": 1584,
+        "region": "Pune",
+        "update_l2": 21.5152,
+        "weight_delta_l2": 21.4626
+      },
+      {
+        "bias_delta_l2": 2.2376,
+        "device": "dev-045",
+        "local_examples": 142,
+        "params_sent": 1584,
+        "region": "Delhi",
+        "update_l2": 21.5867,
+        "weight_delta_l2": 21.4704
+      },
+      {
+        "bias_delta_l2": 2.4406,
+        "device": "dev-012",
+        "local_examples": 174,
+        "params_sent": 1584,
+        "region": "Mumbai",
+        "update_l2": 22.5016,
+        "weight_delta_l2": 22.3688
+      },
+      {
+        "bias_delta_l2": 1.55,
+        "device": "dev-042",
+        "local_examples": 132,
+        "params_sent": 1584,
+        "region": "Chennai",
+        "update_l2": 21.6873,
+        "weight_delta_l2": 21.6319
+      },
+      {
+        "bias_delta_l2": 1.7927,
+        "device": "dev-056",
+        "local_examples": 132,
+        "params_sent": 1584,
+        "region": "Bengaluru",
+        "update_l2": 21.5732,
+        "weight_delta_l2": 21.4986
+      },
+      {
+        "bias_delta_l2": 2.0335,
+        "device": "dev-076",
+        "local_examples": 173,
+        "params_sent": 1584,
+        "region": "Hyderabad",
+        "update_l2": 21.4927,
+        "weight_delta_l2": 21.3963
+      },
+      {
+        "bias_delta_l2": 2.2539,
+        "device": "dev-023",
+        "local_examples": 164,
+        "params_sent": 1584,
+        "region": "Pune",
+        "update_l2": 21.1357,
+        "weight_delta_l2": 21.0152
+      },
+      {
+        "bias_delta_l2": 2.7329,
+        "device": "dev-010",
+        "local_examples": 168,
+        "params_sent": 1584,
+        "region": "Delhi",
+        "update_l2": 21.887,
+        "weight_delta_l2": 21.7157
+      },
+      {
+        "bias_delta_l2": 1.8034,
+        "device": "dev-055",
+        "local_examples": 217,
+        "params_sent": 1584,
+        "region": "Mumbai",
+        "update_l2": 22.1438,
+        "weight_delta_l2": 22.0703
+      },
+      {
+        "bias_delta_l2": 1.5604,
+        "device": "dev-079",
+        "local_examples": 216,
+        "params_sent": 1584,
+        "region": "Chennai",
+        "update_l2": 21.4933,
+        "weight_delta_l2": 21.4366
+      },
+      {
+        "bias_delta_l2": 1.878,
+        "device": "dev-096",
+        "local_examples": 225,
+        "params_sent": 1584,
+        "region": "Bengaluru",
+        "update_l2": 21.6163,
+        "weight_delta_l2": 21.5346
+      },
+      {
+        "bias_delta_l2": 1.6316,
+        "device": "dev-007",
+        "local_examples": 171,
+        "params_sent": 1584,
+        "region": "Hyderabad",
+        "update_l2": 21.7126,
+        "weight_delta_l2": 21.6512
+      },
+      {
+        "bias_delta_l2": 2.1746,
+        "device": "dev-024",
+        "local_examples": 194,
+        "params_sent": 1584,
+        "region": "Pune",
+        "update_l2": 21.6193,
+        "weight_delta_l2": 21.5097
+      },
+      {
+        "bias_delta_l2": 2.1388,
+        "device": "dev-029",
+        "local_examples": 221,
+        "params_sent": 1584,
+        "region": "Delhi",
+        "update_l2": 21.7222,
+        "weight_delta_l2": 21.6167
+      },
+      {
+        "bias_delta_l2": 2.3736,
+        "device": "dev-036",
+        "local_examples": 200,
+        "params_sent": 1584,
+        "region": "Mumbai",
+        "update_l2": 21.1089,
+        "weight_delta_l2": 20.975
+      },
+      {
+        "bias_delta_l2": 1.7064,
+        "device": "dev-094",
+        "local_examples": 157,
+        "params_sent": 1584,
+        "region": "Chennai",
+        "update_l2": 21.6912,
+        "weight_delta_l2": 21.6239
+      },
+      {
+        "bias_delta_l2": 2.1783,
+        "device": "dev-041",
+        "local_examples": 133,
+        "params_sent": 1584,
+        "region": "Bengaluru",
+        "update_l2": 21.7434,
+        "weight_delta_l2": 21.634
+      },
+      {
+        "bias_delta_l2": 2.2763,
+        "device": "dev-075",
+        "local_examples": 195,
+        "params_sent": 1584,
+        "region": "Hyderabad",
+        "update_l2": 22.2209,
+        "weight_delta_l2": 22.104
+      },
+      {
+        "bias_delta_l2": 1.8912,
+        "device": "dev-039",
+        "local_examples": 151,
+        "params_sent": 1584,
+        "region": "Pune",
+        "update_l2": 21.2547,
+        "weight_delta_l2": 21.1704
+      },
+      {
+        "bias_delta_l2": 1.9392,
+        "device": "dev-048",
+        "local_examples": 187,
+        "params_sent": 1584,
+        "region": "Delhi",
+        "update_l2": 21.6282,
+        "weight_delta_l2": 21.5411
+      }
+    ],
+    "round": 18
+  },
+  "fleet": {
+    "anomalies_flagged": 477,
+    "devices": 100,
+    "forecast_next_30d": 15152916.5,
+    "net_savings": 3557437.89,
+    "recurring_monthly_commit": 2261825.23,
+    "total_income": 25901133.11,
+    "total_spend": 22343695.22
+  },
+  "fleet_summary": {
+    "accuracy_trend": "improving",
+    "budget_health": "exhausted",
+    "gate_pass_rate": 0.5,
+    "peak_spend_day": "Sat",
+    "peak_spend_hour": 20,
+    "savings_rate": 0.137,
+    "top_category": "Rent"
+  },
+  "generated_at": "2026-09-18T01:45:18",
+  "graph_metrics": {
+    "avg_settlement_days": 32.8,
+    "centrality_hubs": [
+      {
+        "betweenness_centrality": 0.0633,
+        "device": "c84f0e03",
+        "in_degree": 6,
+        "out_degree": 6,
+        "total_degree": 12
+      },
+      {
+        "betweenness_centrality": 0.0567,
+        "device": "cac6387d",
+        "in_degree": 7,
+        "out_degree": 5,
+        "total_degree": 12
+      },
+      {
+        "betweenness_centrality": 0.056,
+        "device": "2e17ef70",
+        "in_degree": 7,
+        "out_degree": 5,
+        "total_degree": 12
+      },
+      {
+        "betweenness_centrality": 0.0539,
+        "device": "0e1b4e36",
+        "in_degree": 4,
+        "out_degree": 5,
+        "total_degree": 9
+      },
+      {
+        "betweenness_centrality": 0.0525,
+        "device": "b80ee1b2",
+        "in_degree": 7,
+        "out_degree": 6,
+        "total_degree": 13
+      }
+    ],
+    "debt_cycles": {
+      "cycles": [
+        {
+          "length": 75,
+          "nettable_amount": 578.91,
+          "nodes": [
+            "65cfc037",
+            "b21c0aca",
+            "e3d552df",
+            "0c946777",
+            "6d02fe82",
+            "61e28b10",
+            "ffb63ea1",
+            "cac6387d",
+            "ac036f49",
+            "a9ef5f2f",
+            "99c11f9d",
+            "4fe28ab4",
+            "bcd33ea3",
+            "e18c97ad",
+            "83a30451",
+            "7f01abe2",
+            "7690c851",
+            "829a52bb",
+            "3a13b597",
+            "c62e5899",
+            "dbe3c68e",
+            "bdbdf23c",
+            "18dadfbd",
+            "a3813ea3",
+            "642f3fe4",
+            "ddb023c9",
+            "5de21a53",
+            "d24ac204",
+            "5c04a117",
+            "e425f25c",
+            "53741cdd",
+            "b61eacea",
+            "0586473f",
+            "687bcddb",
+            "ba05a976",
+            "ddf10f69",
+            "6172b7e0",
+            "2e193d0e",
+            "d808985c",
+            "c41c4a15",
+            "f8378c18",
+            "a30f5a76",
+            "bc885c8b",
+            "4ad4c854",
+            "12cb5c2b",
+            "500728c4",
+            "90ccc342",
+            "36cba1c0",
+            "030f58f7",
+            "55171881",
+            "255a8aef",
+            "2e17ef70",
+            "23d35dd4",
+            "74e43895",
+            "b80ee1b2",
+            "22796a5f",
+            "31706f69",
+            "6507ed52",
+            "0a157a54",
+            "306dc121",
+            "16f7434a",
+            "26c66557",
+            "edd422eb",
+            "1a95eb57",
+            "f773a2a5",
+            "0e1b4e36",
+            "940524f7",
+            "c84f0e03",
+            "5821c440",
+            "ebdf2563",
+            "c6f0cf3d",
+            "840dba97",
+            "e9e5c06f",
+            "44c5a6b8",
+            "94f5db34"
+          ]
+        },
+        {
+          "length": 73,
+          "nettable_amount": 578.91,
+          "nodes": [
+            "65cfc037",
+            "b21c0aca",
+            "e3d552df",
+            "0c946777",
+            "6d02fe82",
+            "61e28b10",
+            "ffb63ea1",
+            "cac6387d",
+            "ac036f49",
+            "a9ef5f2f",
+            "99c11f9d",
+            "4fe28ab4",
+            "bcd33ea3",
+            "e18c97ad",
+            "83a30451",
+            "7f01abe2",
+            "7690c851",
+            "829a52bb",
+            "3a13b597",
+            "c62e5899",
+            "dbe3c68e",
+            "bdbdf23c",
+            "18dadfbd",
+            "a3813ea3",
+            "642f3fe4",
+            "ddb023c9",
+            "5de21a53",
+            "d24ac204",
+            "5c04a117",
+            "e425f25c",
+            "53741cdd",
+            "b61eacea",
+            "0586473f",
+            "687bcddb",
+            "ba05a976",
+            "ddf10f69",
+            "6172b7e0",
+            "2e193d0e",
+            "d808985c",
+            "c41c4a15",
+            "f8378c18",
+            "a30f5a76",
+            "bc885c8b",
+            "4ad4c854",
+            "12cb5c2b",
+            "500728c4",
+            "90ccc342",
+            "36cba1c0",
+            "030f58f7",
+            "55171881",
+            "255a8aef",
+            "2e17ef70",
+            "23d35dd4",
+            "74e43895",
+            "b80ee1b2",
+            "22796a5f",
+            "31706f69",
+            "6507ed52",
+            "030e6331",
+            "b6b3112d",
+            "ebdf2563",
+            "c6f0cf3d",
+            "840dba97",
+            "e9e5c06f",
+            "5267166b",
+            "edd422eb",
+            "1a95eb57",
+            "f773a2a5",
+            "0e1b4e36",
+            "940524f7",
+            "c84f0e03",
+            "44c5a6b8",
+            "94f5db34"
+          ]
+        },
+        {
+          "length": 72,
+          "nettable_amount": 578.91,
+          "nodes": [
+            "65cfc037",
+            "b21c0aca",
+            "e3d552df",
+            "0c946777",
+            "6d02fe82",
+            "61e28b10",
+            "ffb63ea1",
+            "cac6387d",
+            "ac036f49",
+            "a9ef5f2f",
+            "99c11f9d",
+            "4fe28ab4",
+            "bcd33ea3",
+            "e18c97ad",
+            "83a30451",
+            "7f01abe2",
+            "7690c851",
+            "829a52bb",
+            "3a13b597",
+            "c62e5899",
+            "dbe3c68e",
+            "bdbdf23c",
+            "18dadfbd",
+            "a3813ea3",
+            "642f3fe4",
+            "ddb023c9",
+            "5de21a53",
+            "d24ac204",
+            "5c04a117",
+            "e425f25c",
+            "53741cdd",
+            "b61eacea",
+            "0586473f",
+            "687bcddb",
+            "ba05a976",
+            "ddf10f69",
+            "6172b7e0",
+            "2e193d0e",
+            "d808985c",
+            "c41c4a15",
+            "f8378c18",
+            "a30f5a76",
+            "bc885c8b",
+            "4ad4c854",
+            "12cb5c2b",
+            "500728c4",
+            "90ccc342",
+            "36cba1c0",
+            "030f58f7",
+            "55171881",
+            "255a8aef",
+            "2e17ef70",
+            "23d35dd4",
+            "74e43895",
+            "b80ee1b2",
+            "22796a5f",
+            "31706f69",
+            "6507ed52",
+            "030e6331",
+            "b6b3112d",
+            "ebdf2563",
+            "9d73f491",
+            "9e4271b1",
+            "a0b74ed7",
+            "edd422eb",
+            "1a95eb57",
+            "f773a2a5",
+            "0e1b4e36",
+            "940524f7",
+            "c84f0e03",
+            "44c5a6b8",
+            "94f5db34"
+          ]
+        },
+        {
+          "length": 72,
+          "nettable_amount": 578.91,
+          "nodes": [
+            "65cfc037",
+            "b21c0aca",
+            "e3d552df",
+            "0c946777",
+            "6d02fe82",
+            "61e28b10",
+            "ffb63ea1",
+            "cac6387d",
+            "ac036f49",
+            "a9ef5f2f",
+            "99c11f9d",
+            "4fe28ab4",
+            "bcd33ea3",
+            "e18c97ad",
+            "83a30451",
+            "7f01abe2",
+            "7690c851",
+            "829a52bb",
+            "3a13b597",
+            "c62e5899",
+            "dbe3c68e",
+            "bdbdf23c",
+            "18dadfbd",
+            "a3813ea3",
+            "642f3fe4",
+            "ddb023c9",
+            "5de21a53",
+            "d24ac204",
+            "5c04a117",
+            "e425f25c",
+            "53741cdd",
+            "b61eacea",
+            "0586473f",
+            "687bcddb",
+            "ba05a976",
+            "ddf10f69",
+            "6172b7e0",
+            "2e193d0e",
+            "d808985c",
+            "c41c4a15",
+            "f8378c18",
+            "a30f5a76",
+            "bc885c8b",
+            "4ad4c854",
+            "12cb5c2b",
+            "500728c4",
+            "90ccc342",
+            "36cba1c0",
+            "030f58f7",
+            "55171881",
+            "255a8aef",
+            "2e17ef70",
+            "23d35dd4",
+            "74e43895",
+            "b80ee1b2",
+            "22796a5f",
+            "31706f69",
+            "6507ed52",
+            "030e6331",
+            "b6b3112d",
+            "ebdf2563",
+            "9d73f491",
+            "9e4271b1",
+            "a0b74ed7",
+            "edd422eb",
+            "1a95eb57",
+            "f773a2a5",
+            "0e1b4e36",
+            "940524f7",
+            "e9e5c06f",
+            "44c5a6b8",
+            "94f5db34"
+          ]
+        },
+        {
+          "length": 72,
+          "nettable_amount": 578.91,
+          "nodes": [
+            "65cfc037",
+            "b21c0aca",
+            "e3d552df",
+            "0c946777",
+            "6d02fe82",
+            "61e28b10",
+            "ffb63ea1",
+            "cac6387d",
+            "ac036f49",
+            "a9ef5f2f",
+            "99c11f9d",
+            "4fe28ab4",
+            "bcd33ea3",
+            "e18c97ad",
+            "83a30451",
+            "7f01abe2",
+            "7690c851",
+            "829a52bb",
+            "3a13b597",
+            "c62e5899",
+            "dbe3c68e",
+            "bdbdf23c",
+            "18dadfbd",
+            "a3813ea3",
+            "642f3fe4",
+            "ddb023c9",
+            "5de21a53",
+            "d24ac204",
+            "5c04a117",
+            "e425f25c",
+            "53741cdd",
+            "b61eacea",
+            "0586473f",
+            "687bcddb",
+            "ba05a976",
+            "ddf10f69",
+            "6172b7e0",
+            "2e193d0e",
+            "d808985c",
+            "c41c4a15",
+            "f8378c18",
+            "a30f5a76",
+            "bc885c8b",
+            "4ad4c854",
+            "12cb5c2b",
+            "500728c4",
+            "90ccc342",
+            "36cba1c0",
+            "030f58f7",
+            "55171881",
+            "255a8aef",
+            "2e17ef70",
+            "23d35dd4",
+            "74e43895",
+            "b80ee1b2",
+            "22796a5f",
+            "31706f69",
+            "6507ed52",
+            "030e6331",
+            "b6b3112d",
+            "ebdf2563",
+            "c6f0cf3d",
+            "840dba97",
+            "e9e5c06f",
+            "edd422eb",
+            "1a95eb57",
+            "f773a2a5",
+            "0e1b4e36",
+            "940524f7",
+            "c84f0e03",
+            "44c5a6b8",
+            "94f5db34"
+          ]
+        },
+        {
+          "length": 71,
+          "nettable_amount": 578.91,
+          "nodes": [
+            "65cfc037",
+            "b21c0aca",
+            "e3d552df",
+            "0c946777",
+            "6d02fe82",
+            "61e28b10",
+            "ffb63ea1",
+            "cac6387d",
+            "ac036f49",
+            "a9ef5f2f",
+            "99c11f9d",
+            "4fe28ab4",
+            "bcd33ea3",
+            "e18c97ad",
+            "83a30451",
+            "7f01abe2",
+            "7690c851",
+            "829a52bb",
+            "3a13b597",
+            "c62e5899",
+            "dbe3c68e",
+            "bdbdf23c",
+            "18dadfbd",
+            "a3813ea3",
+            "642f3fe4",
+            "ddb023c9",
+            "5de21a53",
+            "d24ac204",
+            "5c04a117",
+            "e425f25c",
+            "53741cdd",
+            "b61eacea",
+            "0586473f",
+            "687bcddb",
+            "ba05a976",
+            "ddf10f69",
+            "6172b7e0",
+            "2e193d0e",
+            "d808985c",
+            "c41c4a15",
+            "f8378c18",
+            "a30f5a76",
+            "bc885c8b",
+            "4ad4c854",
+            "12cb5c2b",
+            "500728c4",
+            "90ccc342",
+            "36cba1c0",
+            "030f58f7",
+            "55171881",
+            "255a8aef",
+            "2e17ef70",
+            "23d35dd4",
+            "74e43895",
+            "b80ee1b2",
+            "22796a5f",
+            "31706f69",
+            "6507ed52",
+            "030e6331",
+            "b6b3112d",
+            "ebdf2563",
+            "c6f0cf3d",
+            "840dba97",
+            "e9e5c06f",
+            "5267166b",
+            "edd422eb",
+            "1a95eb57",
+            "f773a2a5",
+            "0e1b4e36",
+            "44c5a6b8",
+            "94f5db34"
+          ]
+        },
+        {
+          "length": 71,
+          "nettable_amount": 578.91,
+          "nodes": [
+            "65cfc037",
+            "b21c0aca",
+            "e3d552df",
+            "0c946777",
+            "6d02fe82",
+            "61e28b10",
+            "ffb63ea1",
+            "cac6387d",
+            "ac036f49",
+            "a9ef5f2f",
+            "99c11f9d",
+            "4fe28ab4",
+            "bcd33ea3",
+            "e18c97ad",
+            "83a30451",
+            "7f01abe2",
+            "7690c851",
+            "829a52bb",
+            "3a13b597",
+            "c62e5899",
+            "dbe3c68e",
+            "bdbdf23c",
+            "18dadfbd",
+            "a3813ea3",
+            "642f3fe4",
+            "ddb023c9",
+            "5de21a53",
+            "d24ac204",
+            "5c04a117",
+            "e425f25c",
+            "53741cdd",
+            "b61eacea",
+            "0586473f",
+            "687bcddb",
+            "ba05a976",
+            "ddf10f69",
+            "6172b7e0",
+            "2e193d0e",
+            "d808985c",
+            "c41c4a15",
+            "f8378c18",
+            "a30f5a76",
+            "bc885c8b",
+            "4ad4c854",
+            "12cb5c2b",
+            "500728c4",
+            "90ccc342",
+            "36cba1c0",
+            "030f58f7",
+            "55171881",
+            "255a8aef",
+            "2e17ef70",
+            "23d35dd4",
+            "74e43895",
+            "b80ee1b2",
+            "22796a5f",
+            "31706f69",
+            "6507ed52",
+            "030e6331",
+            "b6b3112d",
+            "ebdf2563",
+            "c6f0cf3d",
+            "940524f7",
+            "c84f0e03",
+            "a0b74ed7",
+            "edd422eb",
+            "1a95eb57",
+            "f773a2a5",
+            "0e1b4e36",
+            "44c5a6b8",
+            "94f5db34"
+          ]
+        },
+        {
+          "length": 71,
+          "nettable_amount": 578.91,
+          "nodes": [
+            "65cfc037",
+            "b21c0aca",
+            "e3d552df",
+            "0c946777",
+            "6d02fe82",
+            "61e28b10",
+            "ffb63ea1",
+            "cac6387d",
+            "ac036f49",
+            "a9ef5f2f",
+            "99c11f9d",
+            "4fe28ab4",
+            "bcd33ea3",
+            "e18c97ad",
+            "83a30451",
+            "7f01abe2",
+            "7690c851",
+            "829a52bb",
+            "3a13b597",
+            "c62e5899",
+            "dbe3c68e",
+            "bdbdf23c",
+            "18dadfbd",
+            "a3813ea3",
+            "642f3fe4",
+            "ddb023c9",
+            "5de21a53",
+            "d24ac204",
+            "5c04a117",
+            "e425f25c",
+            "53741cdd",
+            "b61eacea",
+            "0586473f",
+            "687bcddb",
+            "ba05a976",
+            "ddf10f69",
+            "6172b7e0",
+            "2e193d0e",
+            "d808985c",
+            "c41c4a15",
+            "f8378c18",
+            "a30f5a76",
+            "bc885c8b",
+            "4ad4c854",
+            "12cb5c2b",
+            "500728c4",
+            "90ccc342",
+            "36cba1c0",
+            "030f58f7",
+            "55171881",
+            "255a8aef",
+            "2e17ef70",
+            "23d35dd4",
+            "74e43895",
+            "b80ee1b2",
+            "22796a5f",
+            "31706f69",
+            "6507ed52",
+            "030e6331",
+            "b6b3112d",
+            "ebdf2563",
+            "c6f0cf3d",
+            "940524f7",
+            "e9e5c06f",
+            "5267166b",
+            "edd422eb",
+            "1a95eb57",
+            "f773a2a5",
+            "0e1b4e36",
+            "44c5a6b8",
+            "94f5db34"
+          ]
+        },
+        {
+          "length": 70,
+          "nettable_amount": 578.91,
+          "nodes": [
+            "65cfc037",
+            "b21c0aca",
+            "e3d552df",
+            "0c946777",
+            "6d02fe82",
+            "61e28b10",
+            "ffb63ea1",
+            "cac6387d",
+            "ac036f49",
+            "a9ef5f2f",
+            "99c11f9d",
+            "4fe28ab4",
+            "bcd33ea3",
+            "e18c97ad",
+            "83a30451",
+            "7f01abe2",
+            "7690c851",
+            "829a52bb",
+            "3a13b597",
+            "c62e5899",
+            "dbe3c68e",
+            "bdbdf23c",
+            "18dadfbd",
+            "a3813ea3",
+            "642f3fe4",
+            "ddb023c9",
+            "5de21a53",
+            "d24ac204",
+            "5c04a117",
+            "e425f25c",
+            "53741cdd",
+            "b61eacea",
+            "0586473f",
+            "687bcddb",
+            "ba05a976",
+            "ddf10f69",
+            "6172b7e0",
+            "2e193d0e",
+            "d808985c",
+            "c41c4a15",
+            "f8378c18",
+            "a30f5a76",
+            "bc885c8b",
+            "4ad4c854",
+            "12cb5c2b",
+            "500728c4",
+            "90ccc342",
+            "36cba1c0",
+            "030f58f7",
+            "55171881",
+            "255a8aef",
+            "2e17ef70",
+            "23d35dd4",
+            "74e43895",
+            "b80ee1b2",
+            "22796a5f",
+            "31706f69",
+            "6507ed52",
+            "030e6331",
+            "b6b3112d",
+            "ebdf2563",
+            "9d73f491",
+            "9e4271b1",
+            "a0b74ed7",
+            "edd422eb",
+            "1a95eb57",
+            "f773a2a5",
+            "0e1b4e36",
+            "44c5a6b8",
+            "94f5db34"
+          ]
+        },
+        {
+          "length": 70,
+          "nettable_amount": 578.91,
+          "nodes": [
+            "65cfc037",
+            "b21c0aca",
+            "e3d552df",
+            "0c946777",
+            "6d02fe82",
+            "61e28b10",
+            "ffb63ea1",
+            "cac6387d",
+            "ac036f49",
+            "a9ef5f2f",
+            "99c11f9d",
+            "4fe28ab4",
+            "bcd33ea3",
+            "e18c97ad",
+            "83a30451",
+            "7f01abe2",
+            "7690c851",
+            "829a52bb",
+            "3a13b597",
+            "c62e5899",
+            "dbe3c68e",
+            "bdbdf23c",
+            "18dadfbd",
+            "a3813ea3",
+            "642f3fe4",
+            "ddb023c9",
+            "5de21a53",
+            "d24ac204",
+            "5c04a117",
+            "e425f25c",
+            "53741cdd",
+            "b61eacea",
+            "0586473f",
+            "687bcddb",
+            "ba05a976",
+            "ddf10f69",
+            "6172b7e0",
+            "2e193d0e",
+            "d808985c",
+            "c41c4a15",
+            "f8378c18",
+            "a30f5a76",
+            "bc885c8b",
+            "4ad4c854",
+            "12cb5c2b",
+            "500728c4",
+            "90ccc342",
+            "36cba1c0",
+            "030f58f7",
+            "55171881",
+            "255a8aef",
+            "2e17ef70",
+            "23d35dd4",
+            "74e43895",
+            "b80ee1b2",
+            "22796a5f",
+            "31706f69",
+            "6507ed52",
+            "030e6331",
+            "b6b3112d",
+            "ebdf2563",
+            "c6f0cf3d",
+            "840dba97",
+            "e9e5c06f",
+            "edd422eb",
+            "1a95eb57",
+            "f773a2a5",
+            "0e1b4e36",
+            "44c5a6b8",
+            "94f5db34"
+          ]
+        }
+      ],
+      "n_cycles": 20,
+      "netting_potential": 11578.2
+    },
+    "group_split": {
+      "avg_group_size": 100.0,
+      "intra_group_reciprocity": 0.015,
+      "largest_group_size": 100,
+      "multi_payer_ratio": 1.0,
+      "n_groups": 1
+    },
+    "network_canvas": {
+      "edges": [
+        {
+          "amount": 1756.42,
+          "in_cycle": true,
+          "source": "030f58f7",
+          "target": "18dadfbd"
+        },
+        {
+          "amount": 4317.55,
+          "in_cycle": true,
+          "source": "030f58f7",
+          "target": "55171881"
+        },
+        {
+          "amount": 1898.3,
+          "in_cycle": true,
+          "source": "030f58f7",
+          "target": "c62e5899"
+        },
+        {
+          "amount": 1135.62,
+          "in_cycle": true,
+          "source": "0a157a54",
+          "target": "18dadfbd"
+        },
+        {
+          "amount": 1202.0,
+          "in_cycle": true,
+          "source": "0a157a54",
+          "target": "642f3fe4"
+        },
+        {
+          "amount": 1677.41,
+          "in_cycle": true,
+          "source": "18dadfbd",
+          "target": "c84f0e03"
+        },
+        {
+          "amount": 2651.21,
+          "in_cycle": true,
+          "source": "23d35dd4",
+          "target": "65cfc037"
+        },
+        {
+          "amount": 1687.0,
+          "in_cycle": true,
+          "source": "2e17ef70",
+          "target": "23d35dd4"
+        },
+        {
+          "amount": 1490.48,
+          "in_cycle": true,
+          "source": "2e17ef70",
+          "target": "e18c97ad"
+        },
+        {
+          "amount": 1531.26,
+          "in_cycle": true,
+          "source": "2e193d0e",
+          "target": "e18c97ad"
+        },
+        {
+          "amount": 1173.92,
+          "in_cycle": false,
+          "source": "33a6d096",
+          "target": "12cb5c2b"
+        },
+        {
+          "amount": 76.0,
+          "in_cycle": false,
+          "source": "33a6d096",
+          "target": "2e17ef70"
+        },
+        {
+          "amount": 603.05,
+          "in_cycle": false,
+          "source": "33a6d096",
+          "target": "b80ee1b2"
+        },
+        {
+          "amount": 1143.96,
+          "in_cycle": false,
+          "source": "33a6d096",
+          "target": "cac6387d"
+        },
+        {
+          "amount": 898.99,
+          "in_cycle": false,
+          "source": "41454691",
+          "target": "18dadfbd"
+        },
+        {
+          "amount": 1555.6,
+          "in_cycle": false,
+          "source": "41454691",
+          "target": "2e17ef70"
+        },
+        {
+          "amount": 749.0,
+          "in_cycle": false,
+          "source": "41454691",
+          "target": "642f3fe4"
+        },
+        {
+          "amount": 368.84,
+          "in_cycle": true,
+          "source": "5267166b",
+          "target": "7f01abe2"
+        },
+        {
+          "amount": 1069.36,
+          "in_cycle": true,
+          "source": "5267166b",
+          "target": "b80ee1b2"
+        },
+        {
+          "amount": 803.45,
+          "in_cycle": true,
+          "source": "5267166b",
+          "target": "c62e5899"
+        },
+        {
+          "amount": 1495.0,
+          "in_cycle": false,
+          "source": "52eb1862",
+          "target": "61e28b10"
+        },
+        {
+          "amount": 1429.66,
+          "in_cycle": false,
+          "source": "52eb1862",
+          "target": "642f3fe4"
+        },
+        {
+          "amount": 2313.39,
+          "in_cycle": false,
+          "source": "52eb1862",
+          "target": "c84f0e03"
+        },
+        {
+          "amount": 2137.17,
+          "in_cycle": true,
+          "source": "55171881",
+          "target": "12cb5c2b"
+        },
+        {
+          "amount": 1366.0,
+          "in_cycle": true,
+          "source": "55171881",
+          "target": "7690c851"
+        },
+        {
+          "amount": 2088.57,
+          "in_cycle": true,
+          "source": "5c04a117",
+          "target": "5267166b"
+        },
+        {
+          "amount": 2076.59,
+          "in_cycle": true,
+          "source": "5c04a117",
+          "target": "ddf10f69"
+        },
+        {
+          "amount": 1436.42,
+          "in_cycle": true,
+          "source": "5c04a117",
+          "target": "e425f25c"
+        },
+        {
+          "amount": 1779.0,
+          "in_cycle": true,
+          "source": "61e28b10",
+          "target": "0e1b4e36"
+        },
+        {
+          "amount": 1695.87,
+          "in_cycle": true,
+          "source": "61e28b10",
+          "target": "2e193d0e"
+        },
+        {
+          "amount": 2390.0,
+          "in_cycle": false,
+          "source": "61e28b10",
+          "target": "b8f8f592"
+        },
+        {
+          "amount": 1180.93,
+          "in_cycle": true,
+          "source": "642f3fe4",
+          "target": "2e193d0e"
+        },
+        {
+          "amount": 1227.0,
+          "in_cycle": true,
+          "source": "642f3fe4",
+          "target": "b80ee1b2"
+        },
+        {
+          "amount": 179.79,
+          "in_cycle": true,
+          "source": "6507ed52",
+          "target": "030f58f7"
+        },
+        {
+          "amount": 764.3,
+          "in_cycle": true,
+          "source": "6507ed52",
+          "target": "0a157a54"
+        },
+        {
+          "amount": 1447.95,
+          "in_cycle": true,
+          "source": "6507ed52",
+          "target": "2e17ef70"
+        },
+        {
+          "amount": 2093.57,
+          "in_cycle": true,
+          "source": "65cfc037",
+          "target": "0a157a54"
+        },
+        {
+          "amount": 840.93,
+          "in_cycle": false,
+          "source": "65cfc037",
+          "target": "33a6d096"
+        },
+        {
+          "amount": 1632.0,
+          "in_cycle": false,
+          "source": "65cfc037",
+          "target": "52eb1862"
+        },
+        {
+          "amount": 1751.0,
+          "in_cycle": true,
+          "source": "65cfc037",
+          "target": "b21c0aca"
+        },
+        {
+          "amount": 748.09,
+          "in_cycle": true,
+          "source": "65cfc037",
+          "target": "e3d552df"
+        },
+        {
+          "amount": 1261.0,
+          "in_cycle": false,
+          "source": "7690c851",
+          "target": "b8f8f592"
+        },
+        {
+          "amount": 1156.16,
+          "in_cycle": true,
+          "source": "7f01abe2",
+          "target": "12cb5c2b"
+        },
+        {
+          "amount": 1148.13,
+          "in_cycle": true,
+          "source": "7f01abe2",
+          "target": "7690c851"
+        },
+        {
+          "amount": 1659.33,
+          "in_cycle": true,
+          "source": "840dba97",
+          "target": "2e193d0e"
+        },
+        {
+          "amount": 1256.97,
+          "in_cycle": false,
+          "source": "840dba97",
+          "target": "33a6d096"
+        },
+        {
+          "amount": 2035.56,
+          "in_cycle": true,
+          "source": "b21c0aca",
+          "target": "0e1b4e36"
+        },
+        {
+          "amount": 753.2,
+          "in_cycle": false,
+          "source": "b21c0aca",
+          "target": "bc8d9e9a"
+        },
+        {
+          "amount": 841.96,
+          "in_cycle": true,
+          "source": "b21c0aca",
+          "target": "e3d552df"
+        },
+        {
+          "amount": 1483.0,
+          "in_cycle": true,
+          "source": "b80ee1b2",
+          "target": "030f58f7"
+        },
+        {
+          "amount": 1716.7,
+          "in_cycle": false,
+          "source": "b80ee1b2",
+          "target": "52eb1862"
+        },
+        {
+          "amount": 1418.05,
+          "in_cycle": true,
+          "source": "b80ee1b2",
+          "target": "c62e5899"
+        },
+        {
+          "amount": 1860.32,
+          "in_cycle": false,
+          "source": "b8f8f592",
+          "target": "2e193d0e"
+        },
+        {
+          "amount": 1813.08,
+          "in_cycle": false,
+          "source": "b8f8f592",
+          "target": "ddf10f69"
+        },
+        {
+          "amount": 1260.98,
+          "in_cycle": true,
+          "source": "ba05a976",
+          "target": "cac6387d"
+        },
+        {
+          "amount": 946.85,
+          "in_cycle": true,
+          "source": "ba05a976",
+          "target": "ddf10f69"
+        },
+        {
+          "amount": 664.8,
+          "in_cycle": true,
+          "source": "ba05a976",
+          "target": "ebdf2563"
+        },
+        {
+          "amount": 1001.55,
+          "in_cycle": false,
+          "source": "bc8d9e9a",
+          "target": "2e193d0e"
+        },
+        {
+          "amount": 654.31,
+          "in_cycle": false,
+          "source": "bc8d9e9a",
+          "target": "b21c0aca"
+        },
+        {
+          "amount": 1889.41,
+          "in_cycle": false,
+          "source": "bc8d9e9a",
+          "target": "d24ac204"
+        },
+        {
+          "amount": 2176.91,
+          "in_cycle": true,
+          "source": "c62e5899",
+          "target": "65cfc037"
+        },
+        {
+          "amount": 1837.56,
+          "in_cycle": false,
+          "source": "c62e5899",
+          "target": "b8f8f592"
+        },
+        {
+          "amount": 1336.15,
+          "in_cycle": true,
+          "source": "c62e5899",
+          "target": "d24ac204"
+        },
+        {
+          "amount": 680.89,
+          "in_cycle": true,
+          "source": "c84f0e03",
+          "target": "5c04a117"
+        },
+        {
+          "amount": 1093.12,
+          "in_cycle": true,
+          "source": "c84f0e03",
+          "target": "7f01abe2"
+        },
+        {
+          "amount": 1378.16,
+          "in_cycle": true,
+          "source": "cac6387d",
+          "target": "0e1b4e36"
+        },
+        {
+          "amount": 991.0,
+          "in_cycle": true,
+          "source": "cac6387d",
+          "target": "6507ed52"
+        },
+        {
+          "amount": 1343.83,
+          "in_cycle": true,
+          "source": "cac6387d",
+          "target": "e425f25c"
+        },
+        {
+          "amount": 1482.77,
+          "in_cycle": true,
+          "source": "d24ac204",
+          "target": "12cb5c2b"
+        },
+        {
+          "amount": 1601.26,
+          "in_cycle": false,
+          "source": "d24ac204",
+          "target": "41454691"
+        },
+        {
+          "amount": 1656.76,
+          "in_cycle": true,
+          "source": "d24ac204",
+          "target": "5c04a117"
+        },
+        {
+          "amount": 2194.67,
+          "in_cycle": true,
+          "source": "d24ac204",
+          "target": "b21c0aca"
+        },
+        {
+          "amount": 1333.0,
+          "in_cycle": true,
+          "source": "d24ac204",
+          "target": "cac6387d"
+        },
+        {
+          "amount": 1261.39,
+          "in_cycle": true,
+          "source": "ddf10f69",
+          "target": "840dba97"
+        },
+        {
+          "amount": 1566.02,
+          "in_cycle": true,
+          "source": "ddf10f69",
+          "target": "b21c0aca"
+        },
+        {
+          "amount": 2265.0,
+          "in_cycle": true,
+          "source": "ddf10f69",
+          "target": "e3d552df"
+        },
+        {
+          "amount": 1659.66,
+          "in_cycle": false,
+          "source": "e18c97ad",
+          "target": "52eb1862"
+        },
+        {
+          "amount": 1867.0,
+          "in_cycle": true,
+          "source": "e3d552df",
+          "target": "18dadfbd"
+        },
+        {
+          "amount": 1703.96,
+          "in_cycle": true,
+          "source": "ebdf2563",
+          "target": "12cb5c2b"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "41454691",
+          "in_cycle": false,
+          "in_degree": 4,
+          "label": "Dev 4145",
+          "out_degree": 5,
+          "settled_amount": 6806.02
+        },
+        {
+          "id": "b8f8f592",
+          "in_cycle": false,
+          "in_degree": 5,
+          "label": "Dev b8f8",
+          "out_degree": 4,
+          "settled_amount": 6787.5
+        },
+        {
+          "id": "d24ac204",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev d24a",
+          "out_degree": 5,
+          "settled_amount": 8268.46
+        },
+        {
+          "id": "e425f25c",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev e425",
+          "out_degree": 3,
+          "settled_amount": 4195.43
+        },
+        {
+          "id": "bc8d9e9a",
+          "in_cycle": false,
+          "in_degree": 7,
+          "label": "Dev bc8d",
+          "out_degree": 4,
+          "settled_amount": 5144.27
+        },
+        {
+          "id": "33a6d096",
+          "in_cycle": false,
+          "in_degree": 5,
+          "label": "Dev 33a6",
+          "out_degree": 6,
+          "settled_amount": 6370.54
+        },
+        {
+          "id": "18dadfbd",
+          "in_cycle": true,
+          "in_degree": 10,
+          "label": "Dev 18da",
+          "out_degree": 3,
+          "settled_amount": 5015.71
+        },
+        {
+          "id": "0e1b4e36",
+          "in_cycle": true,
+          "in_degree": 4,
+          "label": "Dev 0e1b",
+          "out_degree": 5,
+          "settled_amount": 8050.49
+        },
+        {
+          "id": "5267166b",
+          "in_cycle": true,
+          "in_degree": 5,
+          "label": "Dev 5267",
+          "out_degree": 6,
+          "settled_amount": 7436.65
+        },
+        {
+          "id": "030f58f7",
+          "in_cycle": true,
+          "in_degree": 3,
+          "label": "Dev 030f",
+          "out_degree": 6,
+          "settled_amount": 8921.27
+        },
+        {
+          "id": "840dba97",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev 840d",
+          "out_degree": 5,
+          "settled_amount": 6703.5
+        },
+        {
+          "id": "6507ed52",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev 6507",
+          "out_degree": 4,
+          "settled_amount": 4305.04
+        },
+        {
+          "id": "c62e5899",
+          "in_cycle": true,
+          "in_degree": 5,
+          "label": "Dev c62e",
+          "out_degree": 5,
+          "settled_amount": 8375.63
+        },
+        {
+          "id": "e3d552df",
+          "in_cycle": true,
+          "in_degree": 4,
+          "label": "Dev e3d5",
+          "out_degree": 6,
+          "settled_amount": 9716.77
+        },
+        {
+          "id": "ebdf2563",
+          "in_cycle": true,
+          "in_degree": 5,
+          "label": "Dev ebdf",
+          "out_degree": 5,
+          "settled_amount": 7375.73
+        },
+        {
+          "id": "0a157a54",
+          "in_cycle": true,
+          "in_degree": 3,
+          "label": "Dev 0a15",
+          "out_degree": 6,
+          "settled_amount": 8130.62
+        },
+        {
+          "id": "cac6387d",
+          "in_cycle": true,
+          "in_degree": 7,
+          "label": "Dev cac6",
+          "out_degree": 5,
+          "settled_amount": 6777.15
+        },
+        {
+          "id": "52eb1862",
+          "in_cycle": false,
+          "in_degree": 5,
+          "label": "Dev 52eb",
+          "out_degree": 4,
+          "settled_amount": 6965.62
+        },
+        {
+          "id": "c84f0e03",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev c84f",
+          "out_degree": 6,
+          "settled_amount": 7802.85
+        },
+        {
+          "id": "5c04a117",
+          "in_cycle": true,
+          "in_degree": 3,
+          "label": "Dev 5c04",
+          "out_degree": 6,
+          "settled_amount": 10512.1
+        },
+        {
+          "id": "642f3fe4",
+          "in_cycle": true,
+          "in_degree": 4,
+          "label": "Dev 642f",
+          "out_degree": 5,
+          "settled_amount": 7623.77
+        },
+        {
+          "id": "7f01abe2",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev 7f01",
+          "out_degree": 5,
+          "settled_amount": 4823.44
+        },
+        {
+          "id": "55171881",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev 5517",
+          "out_degree": 5,
+          "settled_amount": 7859.17
+        },
+        {
+          "id": "65cfc037",
+          "in_cycle": true,
+          "in_degree": 4,
+          "label": "Dev 65cf",
+          "out_degree": 6,
+          "settled_amount": 8398.59
+        },
+        {
+          "id": "23d35dd4",
+          "in_cycle": true,
+          "in_degree": 4,
+          "label": "Dev 23d3",
+          "out_degree": 5,
+          "settled_amount": 9798.83
+        },
+        {
+          "id": "61e28b10",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev 61e2",
+          "out_degree": 6,
+          "settled_amount": 9360.3
+        },
+        {
+          "id": "7690c851",
+          "in_cycle": true,
+          "in_degree": 4,
+          "label": "Dev 7690",
+          "out_degree": 6,
+          "settled_amount": 8649.74
+        },
+        {
+          "id": "b21c0aca",
+          "in_cycle": true,
+          "in_degree": 9,
+          "label": "Dev b21c",
+          "out_degree": 3,
+          "settled_amount": 3630.72
+        },
+        {
+          "id": "2e17ef70",
+          "in_cycle": true,
+          "in_degree": 7,
+          "label": "Dev 2e17",
+          "out_degree": 5,
+          "settled_amount": 7829.89
+        },
+        {
+          "id": "b80ee1b2",
+          "in_cycle": true,
+          "in_degree": 7,
+          "label": "Dev b80e",
+          "out_degree": 6,
+          "settled_amount": 8567.03
+        },
+        {
+          "id": "e18c97ad",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev e18c",
+          "out_degree": 4,
+          "settled_amount": 4096.66
+        },
+        {
+          "id": "ba05a976",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev ba05",
+          "out_degree": 3,
+          "settled_amount": 2872.63
+        },
+        {
+          "id": "2e193d0e",
+          "in_cycle": true,
+          "in_degree": 6,
+          "label": "Dev 2e19",
+          "out_degree": 4,
+          "settled_amount": 5444.24
+        },
+        {
+          "id": "12cb5c2b",
+          "in_cycle": true,
+          "in_degree": 8,
+          "label": "Dev 12cb",
+          "out_degree": 3,
+          "settled_amount": 5081.18
+        },
+        {
+          "id": "ddf10f69",
+          "in_cycle": true,
+          "in_degree": 4,
+          "label": "Dev ddf1",
+          "out_degree": 6,
+          "settled_amount": 10185.21
+        }
+      ]
+    },
+    "participants": 100,
+    "reciprocity": 0.015,
+    "split_events": 399,
+    "top_settlers": [
+      {
+        "device": "5c04a117",
+        "settled_amount": 10512.1
+      },
+      {
+        "device": "4fe28ab4",
+        "settled_amount": 10278.71
+      },
+      {
+        "device": "ddf10f69",
+        "settled_amount": 10185.21
+      },
+      {
+        "device": "23d35dd4",
+        "settled_amount": 9798.83
+      },
+      {
+        "device": "e3d552df",
+        "settled_amount": 9716.77
+      }
+    ],
+    "total_volume": 591452.76,
+    "unsettled_ratio": 0.985
+  },
+  "model_package": {
+    "accuracy": 0.8905,
+    "distillation_temperature": 3.0,
+    "inference_ms": 0.007,
+    "latency_budget_ms": 500,
+    "meets_latency_budget": true,
+    "model_version": "v1.0.0",
+    "round_completed": 18,
+    "student_teacher_agreement": 0.8455
+  },
+  "model_version": "v1.0.0",
+  "regions": [
+    {
+      "avg_spend_per_device": 225915.66,
+      "devices": 27,
+      "income": 7062921.27,
+      "region": "Bengaluru",
+      "spend": 6099722.74,
+      "top_category": "Rent"
+    },
+    {
+      "avg_spend_per_device": 227150.85,
+      "devices": 21,
+      "income": 5379565.27,
+      "region": "Hyderabad",
+      "spend": 4770167.86,
+      "top_category": "Rent"
+    },
+    {
+      "avg_spend_per_device": 223672.15,
+      "devices": 15,
+      "income": 3934509.71,
+      "region": "Chennai",
+      "spend": 3355082.28,
+      "top_category": "Rent"
+    },
+    {
+      "avg_spend_per_device": 223655.02,
+      "devices": 13,
+      "income": 3316182.91,
+      "region": "Delhi",
+      "spend": 2907515.26,
+      "top_category": "Rent"
+    },
+    {
+      "avg_spend_per_device": 213371.73,
+      "devices": 13,
+      "income": 3394581.64,
+      "region": "Pune",
+      "spend": 2773832.47,
+      "top_category": "Rent"
+    },
+    {
+      "avg_spend_per_device": 221579.51,
+      "devices": 11,
+      "income": 2813372.31,
+      "region": "Mumbai",
+      "spend": 2437374.61,
+      "top_category": "Rent"
+    }
+  ],
+  "round_metrics": {
+    "accuracy_trend": "improving",
+    "best_accuracy": 0.9131,
+    "budget_exhausted": true,
+    "final_accuracy": 0.8905,
+    "final_epsilon": 6.007,
+    "gate_pass_rate": 0.5,
+    "region_participation": {
+      "Bengaluru": 60,
+      "Chennai": 59,
+      "Delhi": 60,
+      "Hyderabad": 61,
+      "Mumbai": 58,
+      "Pune": 62
+    },
+    "total_rounds": 18,
+    "valid_rounds": 18,
+    "worst_accuracy": 0.379
+  },
+  "schema_version": "1.0",
+  "session_id": "sim-20260918-014518",
+  "time_of_day": [
+    {
+      "amount": 0.0,
+      "hour": 0
+    },
+    {
+      "amount": 0.0,
+      "hour": 1
+    },
+    {
+      "amount": 0.0,
+      "hour": 2
+    },
+    {
+      "amount": 0.0,
+      "hour": 3
+    },
+    {
+      "amount": 0.0,
+      "hour": 4
+    },
+    {
+      "amount": 0.0,
+      "hour": 5
+    },
+    {
+      "amount": 0.0,
+      "hour": 6
+    },
+    {
+      "amount": 0.0,
+      "hour": 7
+    },
+    {
+      "amount": 1665470.48,
+      "hour": 8
+    },
+    {
+      "amount": 1865626.52,
+      "hour": 9
+    },
+    {
+      "amount": 1344907.84,
+      "hour": 10
+    },
+    {
+      "amount": 1262203.48,
+      "hour": 11
+    },
+    {
+      "amount": 1094211.56,
+      "hour": 12
+    },
+    {
+      "amount": 1899003.15,
+      "hour": 13
+    },
+    {
+      "amount": 1169459.79,
+      "hour": 14
+    },
+    {
+      "amount": 1259952.94,
+      "hour": 15
+    },
+    {
+      "amount": 1388119.59,
+      "hour": 16
+    },
+    {
+      "amount": 1298620.97,
+      "hour": 17
+    },
+    {
+      "amount": 1491790.49,
+      "hour": 18
+    },
+    {
+      "amount": 1771540.7,
+      "hour": 19
+    },
+    {
+      "amount": 2085642.5,
+      "hour": 20
+    },
+    {
+      "amount": 1918284.97,
+      "hour": 21
+    },
+    {
+      "amount": 780266.46,
+      "hour": 22
+    },
+    {
+      "amount": 48593.78,
+      "hour": 23
+    }
+  ]
+}

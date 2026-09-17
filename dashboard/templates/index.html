@@ -1,761 +1,1266 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>BSI — Behavioural Spend Insights</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BSI Engine — Behavioural Spend Intelligence</title>
+<meta name="description" content="Privacy-preserving federated learning dashboard for behavioural spend analytics.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="/static/js/chart.umd.min.js"></script>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-  :root {
-    --bg: #f8fafc; --panel: #ffffff; --panel2: #f1f5f9; --line: #e2e8f0;
-    --txt: #0f172a; --muted: #64748b; --accent: #2563eb; --good: #059669;
-    --warn: #d97706; --bad: #dc2626; --violet: #7c3aed;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--txt); }
-  header {
-    padding: 24px 32px; border-bottom: 1px solid var(--line);
-    display: flex; justify-content: space-between; align-items: center;
-    background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.02);
-  }
-  header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.3px; color: #0f172a; }
-  header .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
-  .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; margin-left: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
-  .badge.ok { background: #d1fae5; color: #065f46; }
-  .badge.no { background: #fee2e2; color: #991b1b; }
-  .badge.warn { background: #fef3c7; color: #92400e; }
-  .badge.info { background: #dbeafe; color: #1e40af; }
-  main { padding: 32px; max-width: 1600px; margin: 0 auto; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
-  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
-  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; display: flex; align-items: center; }
-  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 10px; color: var(--txt); }
-  .kpi .value small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 6px; }
-  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 20px; align-items: start; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
-  .card h3 { margin: 0 0 16px; font-size: 15px; font-weight: 600; display: flex; align-items: center; color: #1e293b; }
-  .card h3 span { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 8px; }
-  .col-4 { grid-column: span 4; } .col-5 { grid-column: span 5; } .col-6 { grid-column: span 6; }
-  .col-7 { grid-column: span 7; } .col-8 { grid-column: span 8; } .col-12 { grid-column: span 12; }
-  @media(max-width:1100px) { .grid > div { grid-column: span 12 !important; } }
-  canvas { max-height: 320px; width: 100%; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .pill { padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-  .pill.rec { background: #ede9fe; color: #5b21b6; }
-  .privrow { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
-  .privrow:last-child { border: none; }
-  .privrow .k { color: var(--muted); } .privrow .v { font-weight: 600; color: var(--txt); }
-  #err { color: var(--bad); padding: 40px; text-align: center; font-size: 16px; }
-  .foot { color: var(--muted); font-size: 12px; margin-top: 32px; text-align: center; }
-  .skeleton { height: 120px; border-radius: 10px; background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
-  .skeleton.kpi-skel { height: 80px; }
-  .skeleton.small { height: 80px; }
-  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-  .section-error { display: none; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 12px; border-radius: 8px; font-size: 12px; margin-bottom: 16px; word-break: break-word; }
-  .section-error strong { color: #991b1b; }
-  .placeholder { color: var(--muted); font-size: 13px; text-align: center; padding: 30px; border: 1px dashed var(--line); border-radius: 8px; margin-top: 10px; }
-  .trend-pill { padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
-  .trend-pill.improving { background: #d1fae5; color: #065f46; }
-  .trend-pill.stable { background: #dbeafe; color: #1e40af; }
-  .trend-pill.degrading { background: #fee2e2; color: #991b1b; }
-  .budget-pill { padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-  .budget-pill.exhausted { background: #fee2e2; color: #991b1b; }
-  .budget-pill.healthy { background: #d1fae5; color: #065f46; }
-  .budget-pill.warning { background: #fef3c7; color: #92400e; }
-  /* Info Tip CSS */
-  .info-tip {
-    display: inline-flex; justify-content: center; align-items: center;
-    width: 16px; height: 16px; border-radius: 50%; background: var(--line);
-    color: var(--muted); font-size: 10px; font-weight: bold; margin-left: 8px;
-    cursor: help; position: relative;
-  }
-  .info-tip:hover::after {
-    content: attr(data-tooltip); position: absolute; bottom: 120%; left: 50%;
-    transform: translateX(-50%); background: #1e293b; color: #f8fafc;
-    padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 400;
-    white-space: nowrap; z-index: 100; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-    white-space: pre-wrap; width: max-content; max-width: 250px; text-align: center;
-  }
-  .info-tip:hover::before {
-    content: ''; position: absolute; bottom: 100%; left: 50%;
-    transform: translateX(-50%); border-width: 5px; border-style: solid;
-    border-color: #1e293b transparent transparent transparent;
-  }
+/* ===== RESET & BASE ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F8F9FB;--surface:#FFFFFF;--border:#E5E7EB;
+  --text:#1E293B;--text-secondary:#64748B;--text-muted:#94A3B8;
+  --accent:#3B82F6;--accent-light:#EFF6FF;
+  --green:#10B981;--green-bg:#ECFDF5;--green-text:#065F46;
+  --red:#EF4444;--red-bg:#FEF2F2;--red-text:#991B1B;
+  --amber:#F59E0B;--amber-bg:#FFFBEB;--amber-text:#92400E;
+  --teal:#14B8A6;--purple:#8B5CF6;
+  --shadow-sm:0 1px 2px rgba(0,0,0,0.05);
+  --shadow:0 1px 3px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:0 4px 6px rgba(0,0,0,0.06),0 2px 4px rgba(0,0,0,0.04);
+  --radius:8px;--radius-lg:12px;
+}
+html{font-size:14px}
+body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;-webkit-font-smoothing:antialiased}
+
+/* ===== LAYOUT ===== */
+.shell{max-width:1440px;margin:0 auto;padding:0 24px}
+header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+header .shell{display:flex;align-items:center;justify-content:space-between;height:56px}
+.logo{font-size:16px;font-weight:700;letter-spacing:-0.3px;color:var(--text);display:flex;align-items:center;gap:6px}
+.logo span{color:var(--accent)}
+.tabs{display:flex;gap:2px}
+.tab-btn{background:none;border:none;padding:8px 14px;font-size:13px;font-weight:500;color:var(--text-secondary);cursor:pointer;border-radius:6px;transition:all 0.15s}
+.tab-btn:hover{color:var(--text);background:var(--bg)}
+.tab-btn.active{color:var(--accent);background:var(--accent-light);font-weight:600}
+main{padding:24px 0 60px}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+
+/* ===== CARDS ===== */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow-sm);transition:box-shadow 0.15s}
+.card:hover{box-shadow:var(--shadow)}
+.card-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
+.card-title .subtitle{font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-muted);font-size:12px;display:block;margin-top:4px}
+
+/* ===== GRIDS ===== */
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.grid-6{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.grid-2-1{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.grid-1-2{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+.full-width{grid-column:1/-1}
+.gap-24{gap:24px}
+
+/* ===== KPI CARDS ===== */
+.kpi{text-align:left}
+.kpi-value{font-size:28px;font-weight:700;color:var(--text);letter-spacing:-0.5px;line-height:1.2}
+.kpi-label{font-size:12px;font-weight:500;color:var(--text-secondary);margin-top:4px}
+.kpi-sub{font-size:11px;color:var(--text-muted);margin-top:2px}
+
+/* ===== STATUS BADGES ===== */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-pass{background:var(--green-bg);color:var(--green-text)}
+.badge-fail{background:var(--red-bg);color:var(--red-text)}
+.badge-warn{background:var(--amber-bg);color:var(--amber-text)}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.dot-pass{background:var(--green)}.dot-fail{background:var(--red)}.dot-warn{background:var(--amber)}
+
+/* ===== TABLES ===== */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--text-secondary);padding:10px 12px;border-bottom:2px solid var(--border);font-size:11px;text-transform:uppercase;letter-spacing:0.4px}
+td{padding:10px 12px;border-bottom:1px solid var(--border);color:var(--text)}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#F8FAFC}
+.text-right{text-align:right}
+.text-center{text-align:center}
+.mono{font-family:'SF Mono','Fira Code',monospace;font-size:12px}
+
+/* ===== GATE CARDS ===== */
+.gate-card{display:flex;flex-direction:column;gap:8px}
+.gate-metric{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.3px}
+.gate-value{font-size:24px;font-weight:700;letter-spacing:-0.3px}
+.gate-target{font-size:11px;color:var(--text-muted)}
+
+/* ===== CHART CONTAINERS ===== */
+.chart-box{position:relative;width:100%;height:320px}
+.chart-box-sm{position:relative;width:100%;height:240px}
+.chart-box-lg{position:relative;width:100%;height:380px}
+.chart-box-donut{position:relative;width:100%;height:290px}
+
+/* ===== HEATMAP ===== */
+.heatmap-grid{display:grid;gap:2px;font-size:10px}
+.heatmap-cell{display:flex;align-items:center;justify-content:center;padding:6px 2px;border-radius:3px;font-weight:500;min-height:32px}
+.heatmap-label{font-size:10px;font-weight:600;color:var(--text-secondary);display:flex;align-items:center;justify-content:center}
+
+/* ===== COHORT CARDS ===== */
+.cohort-card{border-left:4px solid var(--accent);padding-left:16px}
+.cohort-label{font-size:14px;font-weight:600;color:var(--text)}
+.cohort-meta{font-size:12px;color:var(--text-secondary);margin-top:4px}
+.cohort-tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.cohort-tag{padding:2px 8px;background:#F1F5F9;border-radius:4px;font-size:11px;font-weight:500;color:var(--text-secondary)}
+
+/* ===== SECTION SPACING ===== */
+.section{margin-bottom:24px}
+.section-title{font-size:16px;font-weight:600;color:var(--text);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.section-title .icon{font-size:18px}
+
+/* ===== PROGRESS BAR ===== */
+.progress-track{height:8px;background:#E2E8F0;border-radius:4px;overflow:hidden}
+.progress-fill{height:100%;border-radius:4px;transition:width .4s ease}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:1024px){.grid-4{grid-template-columns:repeat(2,1fr)}.grid-6{grid-template-columns:repeat(3,1fr)}.grid-3{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:768px){.grid-2,.grid-3,.grid-4,.grid-6,.grid-2-1,.grid-1-2{grid-template-columns:1fr}.shell{padding:0 16px}}
+
+/* ===== LOADING ===== */
+.loading{display:flex;align-items:center;justify-content:center;min-height:200px;color:var(--text-muted);font-size:14px}
 </style>
 </head>
 <body>
+
 <header>
-  <div>
-    <h1>BSI · Behavioural Spend Insights Engine</h1>
-    <div class="sub">Federated learning · privacy-safe aggregated dashboard
-      <span id="secagg" class="badge ok">SecAgg+</span>
-      <span id="dpbadge" class="badge ok">Central DP</span>
-      <span id="modelbadge" class="badge ok" style="display:none"></span>
-    </div>
+  <div class="shell">
+    <div class="logo">BSI <span>Engine</span></div>
+    <nav class="tabs" id="tabs">
+      <button class="tab-btn active" data-tab="overview">Overview</button>
+      <button class="tab-btn" data-tab="federated">Federated AI</button>
+      <button class="tab-btn" data-tab="privacy">Privacy</button>
+      <button class="tab-btn" data-tab="spending">Spending</button>
+      <button class="tab-btn" data-tab="analytics">Analytics</button>
+      <button class="tab-btn" data-tab="reconciliation">Reconciliation</button>
+      <button class="tab-btn" data-tab="system">System</button>
+    </nav>
   </div>
-  <div class="sub" id="generated">—</div>
 </header>
 
-<main>
-  <div id="err" style="display:none"></div>
-  <!-- KPI section -->
-  <div id="kpis-error" class="section-error"></div>
-  <div id="kpis-analytics-error" class="section-error"></div>
-  <div id="kpis-skeleton" class="skeleton kpi-skel" style="margin-bottom:22px"></div>
-  <div class="kpis" id="kpis" style="display:none"></div>
+<main class="shell">
 
-  <div class="grid" id="content-grid">
-    <!-- Category -->
-    <div class="card col-5" id="card-cat">
-      <h3>Spend by Category <div class="info-tip" data-tooltip="Shows where money is going. Helps banks understand spending drops or spikes during inflation.">i</div> <span>fleet aggregate</span></h3>
-      <div id="cat-error" class="section-error"></div>
-      <div id="cat-skeleton" class="skeleton"></div>
-      <div id="cat-body" style="display:none">
-        <canvas id="catChart"></canvas>
-        <div id="cat-placeholder" class="placeholder" style="display:none">No category data</div>
-      </div>
+<!-- ================= TAB 1: OVERVIEW ================= -->
+<div class="tab-panel active" id="panel-overview">
+  <div class="section">
+    <div class="grid-6 gap-24" id="kpi-cards"></div>
+  </div>
+  <div class="section grid-3 gap-24">
+    <div class="card">
+      <div class="card-title">Category Share (Pie/Donut)<span class="subtitle">Wallet share distribution</span></div>
+      <div class="chart-box-donut"><canvas id="chart-category-donut"></canvas></div>
     </div>
-    <!-- Hour -->
-    <div class="card col-7" id="card-hour">
-      <h3>Spend by Hour of Day <div class="info-tip" data-tooltip="Detects behavioral changes like late-night splurges or morning coffee runs.">i</div> <span>time-wise behaviour</span></h3>
-      <div id="hour-error" class="section-error"></div>
-      <div id="hour-skeleton" class="skeleton"></div>
-      <div id="hour-body" style="display:none">
-        <canvas id="hourChart"></canvas>
-        <div id="hour-placeholder" class="placeholder" style="display:none">No time-of-day data</div>
-      </div>
+    <div class="card">
+      <div class="card-title">Category Spend Ranking<span class="subtitle">Wallet share % (Bar)</span></div>
+      <div class="chart-box-donut"><canvas id="chart-category-bar"></canvas></div>
     </div>
-
-    <!-- Weekday -->
-    <div class="card col-4" id="card-dow">
-      <h3>Spend by Weekday <div class="info-tip" data-tooltip="Compares weekend vs weekday spending intensity.">i</div></h3>
-      <div id="dow-error" class="section-error"></div>
-      <div id="dow-skeleton" class="skeleton"></div>
-      <div id="dow-body" style="display:none">
-        <canvas id="dowChart"></canvas>
-        <div id="dow-placeholder" class="placeholder" style="display:none">No weekday data</div>
-      </div>
-    </div>
-    <!-- FL training -->
-    <div class="card col-8" id="card-fl">
-      <h3>Federated Training <div class="info-tip" data-tooltip="Tracks the AI model's learning progress without ever seeing your raw data. Higher accuracy and lower privacy budget (ε) is better.">i</div> <span>accuracy vs. privacy budget per round</span></h3>
-      <div id="fl-error" class="section-error"></div>
-      <div id="fl-skeleton" class="skeleton"></div>
-      <div id="fl-body" style="display:none">
-        <canvas id="flChart"></canvas>
-        <div id="fl-placeholder" class="placeholder" style="display:none">No rounds recorded</div>
-      </div>
-    </div>
-
-    <!-- NEW: FL Round Metrics (analytics) col-8 -->
-    <div class="card col-8" id="card-round">
-      <h3>FL Round Metrics <div class="info-tip" data-tooltip="Overall health of the decentralized training process across all phones.">i</div> <span>training history</span></h3>
-      <div id="round-error" class="section-error"></div>
-      <div id="round-skeleton" class="skeleton"></div>
-      <div id="round-body" style="display:none">
-        <div id="roundSummary" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px"></div>
-        <div id="round-stats" style="margin-top:12px;font-size:13px"></div>
-        <div style="margin-top:14px">
-          <canvas id="regionPartChart"></canvas>
-        </div>
-        <div id="round-placeholder" class="placeholder" style="display:none">No round metrics data</div>
-      </div>
-    </div>
-    <!-- spacer to keep 12-col balance when round card is col-8 (empty col-4) -->
-    <div class="col-4" id="round-spacer" style="display:none"></div>
-
-    <!-- Region table -->
-    <div class="card col-7" id="card-region">
-      <h3>Region-wise Breakdown <div class="info-tip" data-tooltip="Geographic variations in spending patterns.">i</div></h3>
-      <div id="region-error" class="section-error"></div>
-      <div id="region-skeleton" class="skeleton small"></div>
-      <div id="region-body" style="display:none">
-        <table id="regionTable">
-          <thead><tr>
-            <th>Region</th><th class="num">Devices</th><th class="num">Spend</th>
-            <th class="num">Avg / device</th><th>Top category</th>
-          </tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="card col-5" id="card-regionChart">
-      <h3>Region Spend <div class="info-tip" data-tooltip="Visual distribution of total financial volume across regions.">i</div></h3>
-      <div id="regionChart-error" class="section-error"></div>
-      <div id="regionChart-skeleton" class="skeleton"></div>
-      <div id="regionChart-body" style="display:none">
-        <canvas id="regionChart"></canvas>
-        <div id="regionChart-placeholder" class="placeholder" style="display:none">No region data available</div>
-      </div>
-    </div>
-
-    <!-- Group-split -->
-    <div class="card col-6" id="card-split">
-      <h3>Group-Split Settlement <div class="info-tip" data-tooltip="Analyzes how often people split bills and pay each other back (reciprocity).">i</div> <span>relational graph</span></h3>
-      <div id="split-error" class="section-error"></div>
-      <div id="split-skeleton" class="skeleton small"></div>
-      <div id="split-body" style="display:none">
-        <div id="splitStats"></div>
-        <!-- NEW: group-split groups sub-card -->
-        <div id="groupSplitGroups" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"></div>
-        <table id="settlerTable" style="margin-top:12px">
-          <thead><tr><th>Top settler (device)</th><th class="num">Settled amount</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="card col-6" id="card-priv">
-      <h3>Privacy &amp; Model Governance <div class="info-tip" data-tooltip="Audit logs proving your data is encrypted, anonymized, and never leaves your device.">i</div></h3>
-      <div id="priv-error" class="section-error"></div>
-      <div id="priv-skeleton" class="skeleton small"></div>
-      <div id="priv-body" style="display:none">
-        <div id="privBox"></div>
-      </div>
-    </div>
-
-    <div class="card col-12" id="card-fed">
-      <h3>Federated Exchange <div class="info-tip" data-tooltip="The exact, mathematical weight adjustments sent by each phone. They look like random numbers and cannot be reversed.">i</div> <span>weights &amp; biases each phone transmitted to the central model (last round)</span></h3>
-      <div id="fed-error" class="section-error"></div>
-      <div id="fed-skeleton" class="skeleton small"></div>
-      <div id="fed-body" style="display:none">
-        <table id="fedTable">
-          <thead><tr>
-            <th>Device</th><th>Region</th><th class="num">Local examples</th>
-            <th class="num">Params sent</th><th class="num">&#x2225;&#x394;W&#x2225; (weights)</th>
-            <th class="num">&#x2225;&#x394;b&#x2225; (biases)</th><th class="num">&#x2225;update&#x2225;</th>
-          </tr></thead>
-          <tbody></tbody>
-        </table>
-        <div class="sub" style="color:var(--muted);font-size:12px;margin-top:10px">
-          Raw transactions never leave the phone — only these clipped, DP-bounded
-          weight/bias deltas are sent, then combined via SecAgg+ so the server
-          never sees an individual update.
-        </div>
-      </div>
+    <div class="card">
+      <div class="card-title">Model Health<span class="subtitle">Edge verification & gates</span></div>
+      <div id="model-health"></div>
     </div>
   </div>
-  <div class="foot">Only aggregated, privacy-safe insights are shown — raw
-    per-user transactions never leave the device.</div>
+  <div class="section">
+    <div class="card">
+      <div class="card-title">Regional Economic Summary<span class="subtitle">Spend vs income by metropolitan region</span></div>
+      <div class="chart-box"><canvas id="chart-region-bar"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TAB 2: FEDERATED AI ================= -->
+<div class="tab-panel" id="panel-federated">
+  <div class="section">
+    <div class="card-title" style="margin-bottom:16px">Evaluation Gates<span class="subtitle">MLOps quality gates — model ships to devices only when all gates pass</span></div>
+    <div class="grid-3 gap-24" id="gate-cards"></div>
+  </div>
+  <div class="section grid-2 gap-24">
+    <div class="card">
+      <div class="card-title">Training Convergence<span class="subtitle">Accuracy per federated round (dual-axis with cumulative ε privacy spend)</span></div>
+      <div class="chart-box chart-box-lg"><canvas id="chart-convergence"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Round Metrics Summary</div>
+      <div id="round-metrics-summary"></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="card">
+      <div class="card-title">Model Package<span class="subtitle">Distilled student model shipped to edge devices</span></div>
+      <div id="model-package-detail"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TAB 3: PRIVACY ================= -->
+<div class="tab-panel" id="panel-privacy">
+  <div class="section grid-2 gap-24">
+    <div class="card">
+      <div class="card-title">Differential Privacy Budget<span class="subtitle">Rényi-DP cumulative privacy spend (ε) vs allocated budget</span></div>
+      <div id="dp-budget-viz"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Privacy Configuration</div>
+      <div id="dp-config-table"></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="card">
+      <div class="card-title">Federated Exchange Log — Round <span id="exchange-round"></span><span class="subtitle">Exact L₂ norms of parameter deltas transmitted per participating device. Zero raw data ever crosses the network.</span></div>
+      <div class="table-wrap" id="exchange-table"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TAB 4: SPENDING ================= -->
+<div class="tab-panel" id="panel-spending">
+  <div class="section grid-4 gap-24" id="timing-kpis"></div>
+  <div class="section grid-2 gap-24">
+    <div class="card">
+      <div class="card-title">Diurnal Spend Curve<span class="subtitle">24-hour aggregate spend profile across all devices</span></div>
+      <div class="chart-box"><canvas id="chart-hourly"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Day-of-Week Profile<span class="subtitle">Aggregate spend by weekday — weekend days highlighted</span></div>
+      <div class="chart-box"><canvas id="chart-dow"></canvas></div>
+    </div>
+  </div>
+  <div class="section grid-4 gap-24" id="freq-kpis"></div>
+</div>
+
+<!-- ================= TAB 5: ANALYTICS ================= -->
+<div class="tab-panel" id="panel-analytics">
+  <!-- Category Economics -->
+  <div class="section">
+    <div class="card">
+      <div class="card-title">Category Economics<span class="subtitle">Per-category spend distribution, inequality (Gini), and wallet share</span></div>
+      <div class="table-wrap" id="cat-econ-table"></div>
+    </div>
+  </div>
+  <!-- Inequality + Savings -->
+  <div class="section grid-3 gap-24">
+    <div class="card">
+      <div class="card-title">Inequality Indicators</div>
+      <div id="inequality-cards"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Savings Rate Distribution<span class="subtitle">Percentile distribution of device-level savings rates</span></div>
+      <div id="savings-cards"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Amount Distribution<span class="subtitle">Fleet-wide transaction sizing percentiles</span></div>
+      <div id="amount-dist-cards"></div>
+    </div>
+  </div>
+  <!-- Vendor + HHI -->
+  <div class="section grid-2 gap-24">
+    <div class="card">
+      <div class="card-title">Vendor Leaderboard — By Spend</div>
+      <div class="table-wrap" id="vendor-spend-table"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Vendor Leaderboard — By Frequency</div>
+      <div class="table-wrap" id="vendor-freq-table"></div>
+    </div>
+  </div>
+  <!-- Cashflow Fragility -->
+  <div class="section grid-2 gap-24">
+    <div class="card">
+      <div class="card-title">Cashflow Fragility Assessment<span class="subtitle">Basel III / RBI household buffer framework</span></div>
+      <div class="chart-box chart-box-sm"><canvas id="chart-fragility"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Fragility Metrics</div>
+      <div id="fragility-metrics"></div>
+    </div>
+  </div>
+  <!-- Correlation + Elasticity -->
+  <div class="section grid-2 gap-24">
+    <div class="card">
+      <div class="card-title">Category Correlation Pairs<span class="subtitle">Cross-category Pearson correlations revealing complementary and substitute spend behaviours</span></div>
+      <div id="correlation-tables"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cross-Price Elasticity Matrix<span class="subtitle">AIDS-model budget-share sensitivity heatmap</span></div>
+      <div id="elasticity-heatmap"></div>
+    </div>
+  </div>
+  <!-- Cohorts -->
+  <div class="section grid-2-1 gap-24">
+    <div class="card">
+      <div class="card-title">Behavioural Cohort Segmentation<span class="subtitle">K-Means unsupervised clustering on L₂-normalised discretionary spend vectors</span></div>
+      <div class="grid-2 gap-16" id="cohort-cards"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cohort Population Ratio (Pie)<span class="subtitle">Fleet distribution by persona</span></div>
+      <div class="chart-box-donut"><canvas id="chart-cohorts"></canvas></div>
+    </div>
+  </div>
+  <!-- Benchmarks -->
+  <div class="section">
+    <div class="card">
+      <div class="card-title">Benchmark Standards<span class="subtitle">Industry-standard reference frameworks for key metrics</span></div>
+      <div class="grid-3 gap-24" id="benchmark-cards"></div>
+    </div>
+  </div>
+  <!-- Regional Purchasing Power -->
+  <div class="section">
+    <div class="card">
+      <div class="card-title">Regional Purchasing Power Parity<span class="subtitle">Real purchasing power surplus adjusted for cost-of-living premium by metro region</span></div>
+      <div class="table-wrap" id="regional-ppp-table"></div>
+    </div>
+  </div>
+  <!-- Anomaly + Forecast Overview -->
+  <div class="section grid-2 gap-24">
+    <div class="card">
+      <div class="card-title">Anomaly Detection Overview<span class="subtitle">MAD-based statistical outlier detection across the fleet</span></div>
+      <div id="anomaly-overview"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Forecast Quality Overview<span class="subtitle">Damped Holt + weekly seasonal model back-test performance</span></div>
+      <div id="forecast-overview"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TAB 6: RECONCILIATION ================= -->
+<div class="tab-panel" id="panel-reconciliation">
+  <div class="section">
+    <div class="card">
+      <div class="card-title">Ground-Truth Data Reconciliation<span class="subtitle">Edge-aggregate vs cloud-aggregate comparison — validates zero data corruption in the federated pipeline</span></div>
+      <div class="table-wrap" id="reconciliation-table"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TAB 7: SYSTEM ================= -->
+<div class="tab-panel" id="panel-system">
+  <div class="section grid-3 gap-24" id="system-kpis"></div>
+  <div class="section grid-2 gap-24">
+    <div class="card">
+      <div class="card-title">Group-Split Settlement Network<span class="subtitle">Peer-to-peer expense settlement dynamics from user-tagged split events</span></div>
+      <div id="settlement-metrics"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Top Settlers</div>
+      <div class="table-wrap" id="settlers-table"></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="card">
+      <div class="card-title">Centrality Hubs<span class="subtitle">Devices with highest betweenness centrality in the settlement network</span></div>
+      <div class="table-wrap" id="centrality-table"></div>
+    </div>
+  </div>
+</div>
+
 </main>
 
 <script>
-const INR = n => 'Rs ' + Math.round(n).toLocaleString('en-IN');
-const C = {accent:'#2563eb',good:'#059669',warn:'#d97706',bad:'#dc2626',violet:'#7c3aed',muted:'#64748b'};
-const PALETTE = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#84cc16','#facc15','#6366f1','#a8a29e'];
-Chart.defaults.color = '#64748b';
-Chart.defaults.borderColor = '#e2e8f0';
-Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
+// ===================================================================
+// BSI Dashboard — Client-Side Rendering
+// ===================================================================
 
-function kpi(label, value, sub, tooltip){
-  const tipHtml = tooltip ? `<div class="info-tip" data-tooltip="${tooltip}">i</div>` : '';
-  return `<div class="kpi"><div class="label">${label}${tipHtml}</div>
-    <div class="value">${value}${sub?` <small>${sub}</small>`:''}</div></div>`;
-}</div>
-    <div class="value">${value}${sub?` <small>${sub}</small>`:''}</div></div>`;
-}
-function formatError(e){
-  const code = e.code || 'UNKNOWN';
-  const hint = e.hint ? ` — ${e.hint}` : '';
-  const msg = e.message || String(e);
-  return `<strong>${code}</strong>: ${msg}${hint}`;
-}
-function showError(id, e){
-  const el=document.getElementById(id);
-  if(!el) return;
-  el.innerHTML = formatError(e);
-  el.style.display='block';
-}
-function hideError(id){
-  const el=document.getElementById(id);
-  if(el) el.style.display='none';
-}
-function hideSkeleton(id){
-  const el=document.getElementById(id);
-  if(el) el.style.display='none';
-}
-function showBody(id){
-  const el=document.getElementById(id);
-  if(el) el.style.display='block';
-}
-function tryRender(errorId, fn){
-  try{ fn(); hideError(errorId); }
-  catch(e){
-    console.error('render error in', errorId, e);
-    showError(errorId, {message:e.message, code:'RENDER_ERROR', hint:'Failed to render this section'});
+// ---- Helpers ----
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const fmt = (n, d=0) => n == null ? '—' : Number(n).toLocaleString('en-IN', {maximumFractionDigits:d});
+const fmtPct = (n, d=1) => n == null ? '—' : Number(n).toFixed(d) + '%';
+const fmtCur = n => n == null ? '—' : '₹' + fmt(n, 0);
+const fmtMs = n => n == null ? '—' : n < 1 ? n.toFixed(3) + ' ms' : fmt(n, 1) + ' ms';
+
+// Chart.js global defaults
+if (typeof Chart !== 'undefined') {
+  Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = '#64748B';
+  if (Chart.defaults.plugins && Chart.defaults.plugins.legend) {
+    Chart.defaults.plugins.legend.labels.usePointStyle = true;
+    Chart.defaults.plugins.legend.labels.pointStyleWidth = 8;
+    Chart.defaults.plugins.legend.labels.padding = 14;
+  }
+  if (Chart.defaults.plugins && Chart.defaults.plugins.tooltip) {
+    Chart.defaults.plugins.tooltip.backgroundColor = '#1E293B';
+    Chart.defaults.plugins.tooltip.cornerRadius = 6;
+    Chart.defaults.plugins.tooltip.padding = 10;
+    Chart.defaults.plugins.tooltip.titleFont = {weight:'600'};
   }
 }
 
-let _insights = null;
-let _analytics = null;
-let _chartCat=null, _chartHour=null, _chartDow=null, _chartFL=null, _chartRegion=null, _chartRegionPart=null;
+// Palette
+const PAL = ['#3B82F6','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#14B8A6','#F97316','#6366F1','#84CC16','#06B6D4'];
 
-async function parseFetchError(r){
-  let j={};
-  try{ j=await r.json(); }catch(_){}
-  const err=new Error(j.error||r.statusText||('HTTP '+r.status));
-  err.code=j.code||('HTTP_'+r.status);
-  err.hint=j.hint||'';
-  return err;
+// Global Chart Registry & Resilient Factory
+window.BSI_CHARTS = window.BSI_CHARTS || {};
+
+function createChart(canvasId, config) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return null;
+  if (typeof Chart === 'undefined') {
+    console.error('Chart.js not loaded for', canvasId);
+    return null;
+  }
+  if (window.BSI_CHARTS[canvasId]) {
+    try { window.BSI_CHARTS[canvasId].destroy(); } catch(e) {}
+  }
+  if (!config.options) config.options = {};
+  config.options.responsive = true;
+  config.options.maintainAspectRatio = false;
+  try {
+    const chart = new Chart(canvas, config);
+    window.BSI_CHARTS[canvasId] = chart;
+    return chart;
+  } catch(err) {
+    console.error('Error creating chart ' + canvasId + ':', err);
+    return null;
+  }
 }
 
-// ---- KPI rendering (combines insights + analytics) ----
-function renderKPIsCombined(insights, analytics){
-  // analytics may be null (failed) or missing fleet_summary
-  try{
-    const f=insights.fleet;
-    const fed=insights.federated;
-    const dist=insights.model_package || {};
-    const fs=(analytics && analytics.fleet_summary) || null;
-    const kpisEl=document.getElementById('kpis');
-    hideSkeleton('kpis-skeleton');
-    // base KPIs always from insights
-    let html='';
-    html += kpi('Devices', f.devices, '', 'Number of active phones participating in decentralized learning.');
-    html += kpi('Fleet spend', INR(f.total_spend), '', 'Total money spent across all users. Completely aggregated.');
-    html += kpi('Fleet income', INR(f.total_income), '', 'Total money earned or deposited across the fleet.');
-    html += kpi('Net savings', INR(f.net_savings), '', 'Difference between Income and Spend.');
-    html += kpi('Anomalies', f.anomalies_flagged, 'flagged', 'Unusual spending behavior detected safely on-device.');
-    html += kpi('30-day forecast', INR(f.forecast_next_30d), '', 'AI prediction for next month\'s spending based on local habits.');
-    const accVal = (fed.final_accuracy!=null ? (fed.final_accuracy*100).toFixed(1)+'%' : '—');
-    const accSub = fed.accuracy_target!=null ? '≥'+(fed.accuracy_target*100)+'%' : '';
-    html += kpi('Model accuracy', accVal, accSub, 'How good the AI is at guessing transaction categories. Must pass the target to be deployed.');
-    const latVal = dist.inference_ms!=null ? dist.inference_ms+' ms' : '—';
-    const latSub = dist.latency_budget_ms!=null ? '≤'+dist.latency_budget_ms : '';
-    html += kpi('Student latency', latVal, latSub, 'How fast the AI runs on mobile phones (lower is better).');
-    // new fleet_summary KPIs
-    if(fs){
-      const peakHour = fs.peak_spend_hour!=null ? (fs.peak_spend_hour+':00') : '—';
-      html += kpi('Peak hour', peakHour, '', 'The time of day when most transactions happen across the fleet.');
-      const peakDay = fs.peak_spend_day || '—';
-      html += kpi('Peak day', peakDay, '', 'The busiest day of the week for spending.');
-      const savRate = fs.savings_rate!=null ? (fs.savings_rate*100).toFixed(1)+'%' : '—';
-      html += kpi('Savings rate', savRate, '', 'Percentage of income being saved. Key financial health indicator.');
-      hideError('kpis-analytics-error');
-    } else {
-      // analytics not yet loaded or failed — show placeholders
-      html += kpi('Peak hour', '—');
-      html += kpi('Peak day', '—');
-      html += kpi('Savings rate', '—');
+// ---- Tab Switching ----
+$$('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('.tab-btn').forEach(b => b.classList.remove('active'));
+    $$('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    const target = $(`#panel-${btn.dataset.tab}`);
+    if (target) target.classList.add('active');
+    setTimeout(() => {
+      window.dispatchEvent(new Event('resize'));
+      Object.values(window.BSI_CHARTS || {}).forEach(chart => {
+        if (chart && typeof chart.resize === 'function') {
+          chart.resize();
+        }
+      });
+    }, 50);
+  });
+});
+
+// ---- Data Loading ----
+async function loadData() {
+  try {
+    const [dataRes, compareRes] = await Promise.all([
+      fetch('/api/data'),
+      fetch('/api/compare_data')
+    ]);
+    const data = await dataRes.json();
+    const compare = await compareRes.json();
+    render(data, compare);
+  } catch(e) {
+    document.body.innerHTML = `<div class="loading" style="height:100vh">Failed to load data. Run <code>python simulate.py</code> first.</div>`;
+  }
+}
+
+function render(D, C) {
+  const fleet = D.fleet || {};
+  const bs = D.behavioural_statistics || {};
+  const federated = D.federated || {};
+  const exchange = D.federated_exchange || {};
+  const gates = D.evaluation_gates || {};
+  const model = D.model_package || {};
+  const rm = D.round_metrics || {};
+  const fs = D.fleet_summary || {};
+  const graph = D.graph_metrics || {};
+  const regions = D.regions || [];
+  const cats = D.category_breakdown || [];
+  const tod = D.time_of_day || [];
+  const dow = D.day_of_week || [];
+
+  // ====== OVERVIEW ======
+  renderKPIs(fleet, fs);
+  renderCategoryCharts(cats);
+  renderRegionBar(regions);
+  renderModelHealth(model, gates);
+
+  // ====== FEDERATED AI ======
+  renderGateCards(gates);
+  renderConvergence(federated);
+  renderRoundMetrics(rm, federated);
+  renderModelPackage(model);
+
+  // ====== PRIVACY ======
+  renderDPBudget(federated, D);
+  renderDPConfig(federated);
+  renderExchangeTable(exchange);
+
+  // ====== SPENDING ======
+  renderTimingKPIs(bs.timing_patterns, bs.frequency_patterns);
+  renderHourlyChart(tod);
+  renderDOWChart(dow);
+  renderFreqKPIs(bs.frequency_patterns);
+
+  // ====== ANALYTICS ======
+  renderCatEcon(bs.category_statistics);
+  renderInequality(bs.inequality);
+  renderSavings(bs.savings_analysis);
+  renderAmountDist(bs.amount_distribution);
+  renderVendorTables(bs.vendor_leaderboard);
+  renderFragility(bs.cashflow_fragility);
+  renderCorrelation(bs.category_correlation);
+  renderElasticity(bs.cross_price_elasticity);
+  renderCohorts(bs.cohort_segmentation);
+  renderBenchmarks(bs.benchmark_standards);
+  renderRegionalPPP(bs.regional_ppp);
+  renderAnomalyOverview(bs.anomaly_overview);
+  renderForecastOverview(bs.forecast_overview);
+
+  // ====== RECONCILIATION ======
+  renderReconciliation(C);
+
+  // ====== SYSTEM ======
+  renderSystemKPIs(D, graph);
+  renderSettlement(graph);
+  renderSettlers(graph.top_settlers);
+  renderCentrality(graph.centrality_hubs);
+}
+
+// ================================================================
+// OVERVIEW RENDERERS
+// ================================================================
+
+function renderKPIs(fleet, fs) {
+  const savingsRate = fleet.total_income > 0 ? ((fleet.net_savings / fleet.total_income) * 100) : 0;
+  const items = [
+    {label:'Total Fleet Spend', value:fmtCur(fleet.total_spend), sub:'Across all devices'},
+    {label:'Total Income', value:fmtCur(fleet.total_income), sub:'Fleet aggregate'},
+    {label:'Net Savings', value:fmtCur(fleet.net_savings), sub: savingsRate >= 0 ? 'Positive' : 'Negative'},
+    {label:'Savings Rate', value:fmtPct(savingsRate), sub:'Income minus spend / income'},
+    {label:'Active Devices', value:fmt(fleet.devices), sub:'Participating in fleet'},
+    {label:'Anomalies Flagged', value:fmt(fleet.anomalies_flagged), sub:'MAD Z ≥ 3.0 outliers'},
+  ];
+  $('#kpi-cards').innerHTML = items.map(i => `
+    <div class="card kpi">
+      <div class="kpi-value">${i.value}</div>
+      <div class="kpi-label">${i.label}</div>
+      <div class="kpi-sub">${i.sub}</div>
+    </div>
+  `).join('');
+}
+
+function renderCategoryCharts(cats) {
+  if (!cats || !cats.length) return;
+  const total = cats.reduce((s,c) => s + c.amount, 0);
+  const sorted = [...cats].sort((a,b) => b.amount - a.amount);
+  
+  // 1. Donut Chart for Wallet Share
+  createChart('chart-category-donut', {
+    type: 'doughnut',
+    data: {
+      labels: sorted.map(c => c.category),
+      datasets: [{
+        data: sorted.map(c => c.amount),
+        backgroundColor: PAL.slice(0, sorted.length),
+        borderWidth: 2,
+        borderColor: '#FFFFFF'
+      }]
+    },
+    options: {
+      cutout: '60%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { boxWidth: 10, padding: 8, font: { size: 10 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const val = ctx.raw || 0;
+              const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+              return ` ${ctx.label}: ₹${fmt(val)} (${pct}%)`;
+            }
+          }
+        }
+      }
     }
-    kpisEl.innerHTML=html;
-    kpisEl.style.display='grid';
-    hideError('kpis-error');
-  } catch(e){
-    showError('kpis-error', {message:e.message, code:'RENDER_ERROR', hint:'Failed to render KPIs'});
-  }
-}
+  });
 
-// ---- individual render functions with empty guards ----
-function renderHeader(d){
-  tryRender('kpis-error', ()=>{
-    const fed=d.federated||{};
-    const dist=d.model_package||{};
-    document.getElementById('generated').textContent = 'Generated ' + (d.generated_at||'');
-    const secEl=document.getElementById('secagg');
-    if(secEl) secEl.className = 'badge ' + (fed.secure_aggregation?'ok':'no');
-    const dpEl=document.getElementById('dpbadge');
-    if(dpEl) dpEl.textContent = (fed.noise_multiplier!=null && fed.noise_multiplier>0) ? ('DP \u03B5=' + fed.cumulative_epsilon) : 'DP noise off';
-    const mb=document.getElementById('modelbadge');
-    if(mb){
-      const ver = (dist.model_version) ? dist.model_version : (d.model_version||'');
-      if(ver){
-        mb.textContent = ver;
-        mb.style.display='inline-block';
-      } else {
-        mb.style.display='none';
+  // 2. Bar Chart for Ranked Spend
+  createChart('chart-category-bar', {
+    type: 'bar',
+    data: {
+      labels: sorted.map(c => c.category),
+      datasets: [{
+        label: 'Wallet Share %',
+        data: sorted.map(c => (c.amount / total * 100)),
+        backgroundColor: PAL.slice(0, sorted.length),
+        borderRadius: 4,
+        barThickness: 16
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const cat = sorted[ctx.dataIndex];
+              return ` ₹${fmt(cat.amount)} (${ctx.raw.toFixed(1)}% of wallet)`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Share of Wallet (%)', font: { size: 10 } },
+          ticks: { callback: v => v + '%' }
+        },
+        y: { grid: { display: false } }
       }
     }
   });
 }
 
-function renderCategory(d){
-  tryRender('cat-error', ()=>{
-    hideSkeleton('cat-skeleton');
-    const catArr=d.category_breakdown;
-    const body=document.getElementById('cat-body');
-    const ph=document.getElementById('cat-placeholder');
-    const canvas=document.getElementById('catChart');
-    if(!Array.isArray(catArr) || catArr.length===0){
-      body.style.display='block';
-      canvas.style.display='none';
-      ph.style.display='block';
-      ph.textContent='No category data';
-      return;
-    }
-    body.style.display='block';
-    canvas.style.display='block';
-    ph.style.display='none';
-    if(_chartCat) _chartCat.destroy();
-    _chartCat=new Chart(canvas,{type:'doughnut',
-      data:{labels:catArr.map(x=>x.category),
-        datasets:[{data:catArr.map(x=>x.amount),
-          backgroundColor:PALETTE,borderColor:'#141a2e',borderWidth:2}]},
-      options:{plugins:{legend:{position:'right',labels:{boxWidth:12,padding:8}}}}});
-  });
-}
-function renderHour(d){
-  tryRender('hour-error', ()=>{
-    hideSkeleton('hour-skeleton');
-    const arr=d.time_of_day;
-    const body=document.getElementById('hour-body');
-    const ph=document.getElementById('hour-placeholder');
-    const canvas=document.getElementById('hourChart');
-    if(!Array.isArray(arr) || arr.length===0){
-      body.style.display='block';
-      canvas.style.display='none';
-      ph.style.display='block';
-      return;
-    }
-    // also guard if amounts all missing: still render chart but empty check already done
-    // guard against null entries
-    body.style.display='block';
-    canvas.style.display='block';
-    ph.style.display='none';
-    if(_chartHour) _chartHour.destroy();
-    const labels=arr.map(x=> (x.hour!=null? x.hour+':00' : '—'));
-    const data=arr.map(x=> x.amount||0);
-    _chartHour=new Chart(canvas,{type:'bar',
-      data:{labels:labels,
-        datasets:[{label:'Spend',data:data,
-          backgroundColor:C.accent,borderRadius:4}]},
-      options:{plugins:{legend:{display:false}},
-        scales:{y:{ticks:{callback:v=>INR(v)}}}}});
-  });
-}
-function renderDow(d){
-  tryRender('dow-error', ()=>{
-    hideSkeleton('dow-skeleton');
-    const arr=d.day_of_week;
-    const body=document.getElementById('dow-body');
-    const ph=document.getElementById('dow-placeholder');
-    const canvas=document.getElementById('dowChart');
-    if(!Array.isArray(arr) || arr.length===0){
-      body.style.display='block';
-      canvas.style.display='none';
-      ph.style.display='block';
-      return;
-    }
-    body.style.display='block';
-    canvas.style.display='block';
-    ph.style.display='none';
-    if(_chartDow) _chartDow.destroy();
-    _chartDow=new Chart(canvas,{type:'bar',
-      data:{labels:arr.map(x=>x.day),
-        datasets:[{label:'Spend',data:arr.map(x=>x.amount),
-          backgroundColor:arr.map((x,i)=>i>=5?C.warn:C.violet),borderRadius:4}]},
-      options:{plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>INR(v)}}}}});
-  });
-}
-function renderFL(d){
-  tryRender('fl-error', ()=>{
-    hideSkeleton('fl-skeleton');
-    const fed=d.federated||{};
-    const rounds=fed.rounds;
-    const body=document.getElementById('fl-body');
-    const ph=document.getElementById('fl-placeholder');
-    const canvas=document.getElementById('flChart');
-    if(!Array.isArray(rounds) || rounds.length===0){
-      body.style.display='block';
-      canvas.style.display='none';
-      ph.style.display='block';
-      ph.textContent='No rounds recorded';
-      return;
-    }
-    body.style.display='block';
-    canvas.style.display='block';
-    ph.style.display='none';
-    if(_chartFL) _chartFL.destroy();
-    // participants is integer per API; guard if array
-    const participantsData=rounds.map(r=>{
-      if(typeof r.participants==='number') return r.participants;
-      if(Array.isArray(r.participants)) return r.participants.length;
-      return 0;
-    });
-    _chartFL=new Chart(canvas,{
-      data:{labels:rounds.map(r=>r.round),
-        datasets:[
-          {type:'line',label:'Accuracy',yAxisID:'y',
-            data:rounds.map(r=>r.accuracy),borderColor:C.good,
-            backgroundColor:C.good,tension:.3,pointRadius:2},
-          {type:'line',label:'Privacy \u03B5',yAxisID:'y1',
-            data:rounds.map(r=>r.epsilon),borderColor:C.warn,
-            borderDash:[6,4],tension:.3,pointRadius:2},
-          {type:'bar',label:'Participants',yAxisID:'y2',
-            data:participantsData,
-            backgroundColor:'rgba(91,140,255,.25)'}
-        ]},
-      options:{scales:{
-        y:{position:'left',min:0,max:1,title:{display:true,text:'accuracy'}},
-        y1:{position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'\u03B5'}},
-        y2:{display:false}}}});
-  });
-}
-function renderRegion(d){
-  // table
-  tryRender('region-error', ()=>{
-    hideSkeleton('region-skeleton');
-    const body=document.getElementById('region-body');
-    body.style.display='block';
-    const rt=document.querySelector('#regionTable tbody');
-    const regions=d.regions;
-    if(!Array.isArray(regions) || regions.length===0){
-      rt.innerHTML='<tr><td colspan="5" style="color:var(--muted);text-align:center">No region data available</td></tr>';
-    } else {
-      rt.innerHTML=regions.map(r=>`<tr><td>${r.region}</td>
-        <td class="num">${r.devices}</td><td class="num">${INR(r.spend)}</td>
-        <td class="num">${INR(r.avg_spend_per_device)}</td><td>${r.top_category||'-'}</td></tr>`).join('');
-    }
-  });
-  // chart
-  tryRender('regionChart-error', ()=>{
-    hideSkeleton('regionChart-skeleton');
-    const body=document.getElementById('regionChart-body');
-    const canvas=document.getElementById('regionChart');
-    const ph=document.getElementById('regionChart-placeholder');
-    const regions=d.regions;
-    if(!Array.isArray(regions) || regions.length===0){
-      body.style.display='block';
-      canvas.style.display='none';
-      ph.style.display='block';
-      return;
-    }
-    body.style.display='block';
-    canvas.style.display='block';
-    ph.style.display='none';
-    if(_chartRegion) _chartRegion.destroy();
-    _chartRegion=new Chart(canvas,{type:'bar',
-      data:{labels:regions.map(r=>r.region),
-        datasets:[{label:'Spend',data:regions.map(r=>r.spend),
-          backgroundColor:PALETTE,borderRadius:4}]},
-      options:{indexAxis:'y',plugins:{legend:{display:false}},
-        scales:{x:{ticks:{callback:v=>INR(v)}}}}});
-  });
-}
-function renderGroupSplit(d){
-  tryRender('split-error', ()=>{
-    hideSkeleton('split-skeleton');
-    const body=document.getElementById('split-body');
-    body.style.display='block';
-    const gs=d.graph_metrics||{};
-    document.getElementById('splitStats').innerHTML =
-      `<div class="privrow"><span class="k">Split events</span><span class="v">${gs.split_events!=null?gs.split_events:'—'}</span></div>
-       <div class="privrow"><span class="k">Total volume</span><span class="v">${gs.total_volume!=null?INR(gs.total_volume):'—'}</span></div>
-       <div class="privrow"><span class="k">Reciprocity (settled pairs)</span><span class="v">${gs.reciprocity!=null?(gs.reciprocity*100).toFixed(0)+'%':'—'}</span></div>
-       <div class="privrow"><span class="k">Avg settlement delay</span><span class="v">${gs.avg_settlement_days!=null?gs.avg_settlement_days+' days':'—'}</span></div>
-       <div class="privrow"><span class="k">Unsettled ratio</span><span class="v">${gs.unsettled_ratio!=null?(gs.unsettled_ratio*100).toFixed(0)+'%':'—'}</span></div>`;
-    // new group-split groups sub-card
-    const gsg=gs.group_split||{};
-    const hasGroup = gsg && (gsg.n_groups!=null);
-    const groupsEl=document.getElementById('groupSplitGroups');
-    if(hasGroup){
-      groupsEl.innerHTML =
-        `<div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Groups</div>
-         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:13px">
-           <div><span style="color:var(--muted)">Groups detected:</span> <strong>${gsg.n_groups}</strong></div>
-           <div><span style="color:var(--muted)">Avg size:</span> <strong>${gsg.avg_group_size!=null?Number(gsg.avg_group_size).toFixed(1):'—'}</strong></div>
-           <div><span style="color:var(--muted)">Largest:</span> <strong>${gsg.largest_group_size!=null?gsg.largest_group_size:'—'}</strong></div>
-           <div><span style="color:var(--muted)">Multi-payer ratio:</span> <strong>${gsg.multi_payer_ratio!=null?(gsg.multi_payer_ratio*100).toFixed(0)+'%':'—'}</strong></div>
-           <div><span style="color:var(--muted)">Intra-group reciprocity:</span> <strong>${gsg.intra_group_reciprocity!=null?(gsg.intra_group_reciprocity*100).toFixed(1)+'%':'—'}</strong></div>
-         </div>`;
-    } else {
-      groupsEl.innerHTML = `<div style="color:var(--muted);font-size:13px">No group-split data</div>`;
-    }
-    const settlers = gs.top_settlers||[];
-    const tbody=document.querySelector('#settlerTable tbody');
-    if(settlers.length===0){
-      tbody.innerHTML='<tr><td colspan="2" style="color:var(--muted)">No settlements</td></tr>';
-    } else {
-      tbody.innerHTML=settlers.map(s=>`<tr><td>${s.device}</td>
-        <td class="num">${INR(s.settled_amount)}</td></tr>`).join('');
-    }
-  });
-}
-function renderPrivacy(d){
-  tryRender('priv-error', ()=>{
-    hideSkeleton('priv-skeleton');
-    const body=document.getElementById('priv-body');
-    body.style.display='block';
-    const fed=d.federated||{};
-    const dist=d.model_package||{};
-    const ok=b=>`<span class="pill ${b?'rec':''}" style="background:${b?'rgba(61,220,151,.16)':'rgba(255,107,129,.16)'};color:${b?C.good:C.bad}">${b?'PASS':'REVIEW'}</span>`;
-    const meets = dist.meets_latency_budget;
-    document.getElementById('privBox').innerHTML =
-      `<div class="privrow"><span class="k">Cumulative privacy budget (\u03B5, \u03B4)</span>
-         <span class="v">\u03B5=${fed.cumulative_epsilon!=null?fed.cumulative_epsilon:'—'}, \u03B4=${fed.delta!=null?fed.delta:'—'}</span></div>
-       <div class="privrow"><span class="k">Secure aggregation (SecAgg+)</span><span class="v">${ok(!!fed.secure_aggregation)}</span></div>
-       <div class="privrow"><span class="k">DP noise multiplier (\u03C3/C)</span><span class="v">${fed.noise_multiplier!=null?fed.noise_multiplier:'—'}</span></div>
-       <div class="privrow"><span class="k">Accuracy gate (\u2265${fed.accuracy_target!=null?(fed.accuracy_target*100)+'%':'—'})</span><span class="v">${ok(fed.final_accuracy>=fed.accuracy_target)}</span></div>
-       <div class="privrow"><span class="k">Distilled student \u2194 teacher agreement</span><span class="v">${dist.student_teacher_agreement!=null?(dist.student_teacher_agreement*100).toFixed(1)+'%':'—'}</span></div>
-       <div class="privrow"><span class="k">On-device latency gate (\u2264${dist.latency_budget_ms!=null?dist.latency_budget_ms+'ms':'—'})</span><span class="v">${ok(!!meets)}</span></div>`;
-  });
-}
-function renderFedExchange(d){
-  tryRender('fed-error', ()=>{
-    hideSkeleton('fed-skeleton');
-    const body=document.getElementById('fed-body');
-    body.style.display='block';
-    const fx = d.federated_exchange;
-    const ft = document.querySelector('#fedTable tbody');
-    if (fx && Array.isArray(fx.participants) && fx.participants.length){
-      ft.innerHTML = fx.participants.map(p=>`<tr>
-        <td>${p.device}</td><td>${p.region||'-'}</td>
-        <td class="num">${p.local_examples!=null?p.local_examples:'—'}</td>
-        <td class="num">${p.params_sent!=null?p.params_sent:'—'}</td>
-        <td class="num">${p.weight_delta_l2!=null?p.weight_delta_l2:'—'}</td>
-        <td class="num">${p.bias_delta_l2!=null?p.bias_delta_l2:'—'}</td>
-        <td class="num">${p.update_l2!=null?p.update_l2:'—'}</td></tr>`).join('');
-    } else {
-      ft.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">No exchange data</td></tr>';
-    }
-  });
-}
-function renderRoundMetrics(a){
-  tryRender('round-error', ()=>{
-    hideSkeleton('round-skeleton');
-    const body=document.getElementById('round-body');
-    const rm=a.round_metrics;
-    if(!rm || typeof rm!=='object'){
-      body.style.display='block';
-      document.getElementById('roundSummary').innerHTML='';
-      document.getElementById('round-stats').innerHTML='<div class="placeholder">No round metrics data</div>';
-      return;
-    }
-    body.style.display='block';
-    const trend = rm.accuracy_trend||'stable';
-    const trendCls = trend==='improving'?'improving':trend==='degrading'?'degrading':'stable';
-    const budgetExhausted = !!rm.budget_exhausted;
-    const gateRate = rm.gate_pass_rate!=null ? (rm.gate_pass_rate*100).toFixed(1)+'%' : '—';
-    // summary row
-    document.getElementById('roundSummary').innerHTML =
-      `<span>Total rounds: <strong>${rm.total_rounds!=null?rm.total_rounds:'—'}</strong></span>
-       <span>Valid: <strong>${rm.valid_rounds!=null?rm.valid_rounds:'—'}</strong></span>
-       <span>Gate pass rate: <strong>${gateRate}</strong></span>
-       <span class="trend-pill ${trendCls}">${trend}</span>
-       <span class="budget-pill ${budgetExhausted?'exhausted':'healthy'}">${budgetExhausted?'Budget exhausted':'Budget healthy'}</span>`;
-    const best = rm.best_accuracy!=null ? (rm.best_accuracy*100).toFixed(1)+'%' : '—';
-    const worst = rm.worst_accuracy!=null ? (rm.worst_accuracy*100).toFixed(1)+'%' : '—';
-    const finalAcc = rm.final_accuracy!=null ? (rm.final_accuracy*100).toFixed(1)+'%' : '—';
-    const finalEps = rm.final_epsilon!=null ? rm.final_epsilon : '—';
-    document.getElementById('round-stats').innerHTML =
-      `<div style="display:flex;gap:16px;flex-wrap:wrap">
-         <span>Best: <strong>${best}</strong></span>
-         <span>Worst: <strong>${worst}</strong></span>
-         <span>Final: <strong>${finalAcc}</strong></span>
-         <span>Final \u03B5: <strong>${finalEps}</strong></span>
-       </div>`;
-    // region participation bar chart
-    const rp=rm.region_participation||{};
-    const canvas=document.getElementById('regionPartChart');
-    const ph=document.getElementById('round-placeholder');
-    const regions=Object.keys(rp);
-    if(regions.length===0){
-      canvas.style.display='none';
-      ph.style.display='block';
-      ph.textContent='No region participation data';
-      if(_chartRegionPart){ _chartRegionPart.destroy(); _chartRegionPart=null; }
-    } else {
-      canvas.style.display='block';
-      ph.style.display='none';
-      if(_chartRegionPart) _chartRegionPart.destroy();
-      _chartRegionPart=new Chart(canvas,{type:'bar',
-        data:{labels:regions,
-          datasets:[{label:'Device-rounds',data:regions.map(r=>rp[r]),
-            backgroundColor:C.violet,borderRadius:4}]},
-        options:{indexAxis:'y',plugins:{legend:{display:false}},
-          scales:{x:{ticks:{precision:0}}}}});
+function renderRegionBar(regions) {
+  if (!regions || !regions.length) return;
+  createChart('chart-region-bar', {
+    type: 'bar',
+    data: {
+      labels: regions.map(r => r.region),
+      datasets: [
+        { label: 'Spend', data: regions.map(r => r.spend), backgroundColor: '#3B82F6', borderRadius: 4 },
+        { label: 'Income', data: regions.map(r => r.income), backgroundColor: '#10B981', borderRadius: 4 }
+      ]
+    },
+    options: {
+      plugins: {
+        legend: { position: 'top' },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ₹${fmt(ctx.raw)}`
+          }
+        }
+      },
+      scales: {
+        y: {
+          ticks: { callback: v => '₹' + (v / 100000).toFixed(0) + 'L' }
+        },
+        x: { grid: { display: false } }
+      }
     }
   });
 }
 
-// ---- insights orchestrator ----
-function renderInsights(d){
-  renderHeader(d);
-  // combine KPIs if analytics already available, else base
-  renderKPIsCombined(d, _analytics);
-  renderCategory(d);
-  renderHour(d);
-  renderDow(d);
-  renderFL(d);
-  renderRegion(d);
-  renderGroupSplit(d);
-  renderPrivacy(d);
-  renderFedExchange(d);
+function renderModelHealth(model, gates) {
+  const gateList = Object.entries(gates).map(([k,v]) => {
+    const passed = v.passed;
+    return `<tr><td>${k.replace(/_/g,' ')}</td><td class="text-right"><span class="badge ${passed?'badge-pass':'badge-fail'}"><span class="dot ${passed?'dot-pass':'dot-fail'}"></span>${passed?'PASS':'REVIEW'}</span></td></tr>`;
+  }).join('');
+  $('#model-health').innerHTML = `
+    <div style="margin-bottom:20px">
+      <div class="kpi-value" style="font-size:20px">v${model.model_version || '—'}</div>
+      <div class="kpi-sub">Model version · Round ${model.round_completed || '—'}</div>
+    </div>
+    <div style="margin-bottom:20px">
+      <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:4px">Global Accuracy</div>
+      <div class="kpi-value" style="font-size:32px">${((model.accuracy||0)*100).toFixed(1)}%</div>
+      <div class="progress-track" style="margin-top:8px"><div class="progress-fill" style="width:${(model.accuracy||0)*100}%;background:${(model.accuracy||0)>=0.88?'var(--green)':'var(--amber)'}"></div></div>
+    </div>
+    <table>${gateList}</table>
+  `;
 }
 
-// ---- API client layer ----
-async function fetchInsights(){
-  // ensure skeletons visible
-  document.getElementById('kpis-skeleton').style.display='block';
-  const insightSkeletons=['cat','hour','dow','fl','region','regionChart','split','priv','fed'];
-  insightSkeletons.forEach(id=>{
-    const s=document.getElementById(id+'-skeleton');
-    if(s) s.style.display='block';
-    const b=document.getElementById(id+'-body');
-    if(b) b.style.display='none';
+// ================================================================
+// FEDERATED AI RENDERERS
+// ================================================================
+
+function renderGateCards(gates) {
+  const order = ['accuracy','macro_f1','anomaly_auc','forecast_mape_pct','distilled_latency_ms'];
+  const labels = {accuracy:'Accuracy',macro_f1:'Macro-F1',anomaly_auc:'Anomaly AUC',forecast_mape_pct:'Forecast MAPE',distilled_latency_ms:'Distilled Latency'};
+  const formatVal = (k,v) => {
+    if (k === 'distilled_latency_ms') return fmtMs(v);
+    if (k === 'forecast_mape_pct') return fmtPct(v);
+    if (v <= 1) return (v*100).toFixed(1)+'%';
+    return v.toFixed(2);
+  };
+  const formatTarget = (k,v) => {
+    if (k === 'distilled_latency_ms') return '≤ ' + fmtMs(v);
+    if (k === 'forecast_mape_pct') return '≤ ' + fmtPct(v);
+    if (k === 'accuracy' || k === 'macro_f1' || k === 'anomaly_auc') return '≥ ' + (v*100).toFixed(0) + '%';
+    return v;
+  };
+  $('#gate-cards').innerHTML = order.filter(k=>gates[k]).map(k => {
+    const g = gates[k];
+    return `<div class="card gate-card">
+      <div class="gate-metric">${labels[k]||k}</div>
+      <div class="gate-value" style="color:${g.passed?'var(--green)':'var(--red)'}">${formatVal(k,g.value)}</div>
+      <div class="gate-target">Target: ${formatTarget(k,g.target)}</div>
+      <span class="badge ${g.passed?'badge-pass':'badge-fail'}"><span class="dot ${g.passed?'dot-pass':'dot-fail'}"></span>${g.passed?'PASS':'REVIEW'}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderConvergence(fed) {
+  const rounds = fed.rounds || [];
+  if (!rounds.length) return;
+  createChart('chart-convergence', {
+    type: 'line',
+    data: {
+      labels: rounds.map(r => 'R' + r.round),
+      datasets: [
+        {
+          label: 'Accuracy (%)',
+          data: rounds.map(r => (r.accuracy * 100).toFixed(1)),
+          borderColor: '#3B82F6',
+          backgroundColor: 'rgba(59,130,246,0.08)',
+          fill: true,
+          tension: 0.35,
+          pointRadius: 4,
+          pointBackgroundColor: '#3B82F6',
+          yAxisID: 'y'
+        },
+        {
+          label: 'Privacy Spend (Cumulative ε)',
+          data: rounds.map(r => r.epsilon ? r.epsilon.toFixed(2) : null),
+          borderColor: '#EF4444',
+          borderDash: [5, 4],
+          pointRadius: 4,
+          pointBackgroundColor: '#EF4444',
+          yAxisID: 'y1'
+        }
+      ]
+    },
+    options: {
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        y: {
+          position: 'left',
+          title: { display: true, text: 'Accuracy (%)', font: { size: 11 } },
+          min: 0,
+          max: 100,
+          ticks: { callback: v => v + '%' }
+        },
+        y1: {
+          position: 'right',
+          title: { display: true, text: 'Cumulative ε', font: { size: 11 } },
+          grid: { drawOnChartArea: false }
+        },
+        x: { grid: { display: false } }
+      }
+    }
   });
-  try{
-    const r=await fetch('/api/v1/insights');
-    if(!r.ok) throw await parseFetchError(r);
-    const d=await r.json();
-    _insights=d;
-    hideSkeleton('kpis-skeleton');
-    renderInsights(d);
-    // if analytics already loaded, ensure KPIs upgraded
-    if(_analytics) renderKPIsCombined(_insights, _analytics);
-  }catch(e){
-    insightSkeletons.forEach(id=>{
-      const s=document.getElementById(id+'-skeleton');
-      if(s) s.style.display='none';
-    });
-    hideSkeleton('kpis-skeleton');
-    // Per-section error banners
-    const targets=['kpis-error','cat-error','hour-error','dow-error','fl-error','region-error','regionChart-error','split-error','priv-error','fed-error'];
-    targets.forEach(tid=> showError(tid, e));
-    // if insights failed but we still tried to render KPIs, ensure kpis container hidden
-    // keep skeletons hidden
-    console.error('insights fetch failed', e);
+}
+
+function renderRoundMetrics(rm, fed) {
+  const rows = [
+    ['Total Rounds', rm.total_rounds],
+    ['Valid Rounds', rm.valid_rounds],
+    ['Best Accuracy', ((rm.best_accuracy||0)*100).toFixed(1) + '%'],
+    ['Final Accuracy', ((rm.final_accuracy||0)*100).toFixed(1) + '%'],
+    ['Worst Accuracy', ((rm.worst_accuracy||0)*100).toFixed(1) + '%'],
+    ['Gate Pass Rate', fmtPct((rm.gate_pass_rate||0)*100, 1)],
+    ['Accuracy Trend', rm.accuracy_trend || '—'],
+    ['Final ε', rm.final_epsilon?.toFixed(3) || '—'],
+    ['Budget Status', rm.budget_exhausted ? 'Exhausted' : 'Within Budget'],
+  ];
+  $('#round-metrics-summary').innerHTML = `<table>${rows.map(([k,v])=>`<tr><td>${k}</td><td class="text-right mono">${v}</td></tr>`).join('')}</table>`;
+}
+
+function renderModelPackage(model) {
+  const rows = [
+    ['Model Version', model.model_version],
+    ['Round Completed', model.round_completed],
+    ['Global Accuracy', ((model.accuracy||0)*100).toFixed(2) + '%'],
+    ['Student-Teacher Agreement', ((model.student_teacher_agreement||0)*100).toFixed(1) + '%'],
+    ['Distillation Temperature', model.distillation_temperature],
+    ['Inference Latency', fmtMs(model.inference_ms)],
+    ['Latency Budget', fmtMs(model.latency_budget_ms)],
+    ['Meets Latency Budget', model.meets_latency_budget ? '✓ Yes' : '✗ No'],
+  ];
+  $('#model-package-detail').innerHTML = `<div class="grid-4 gap-24">${rows.map(([k,v])=>`<div><div class="kpi-label">${k}</div><div style="font-size:16px;font-weight:600;margin-top:4px">${v ?? '—'}</div></div>`).join('')}</div>`;
+}
+
+// ================================================================
+// PRIVACY RENDERERS
+// ================================================================
+
+function renderDPBudget(fed, D) {
+  const eps = fed.cumulative_epsilon || 0;
+  const budget = 6.0;
+  const pct = Math.min((eps / budget) * 100, 100);
+  const color = pct >= 100 ? 'var(--red)' : pct >= 80 ? 'var(--amber)' : 'var(--green)';
+  $('#dp-budget-viz').innerHTML = `
+    <div style="text-align:center;padding:16px 0">
+      <div class="kpi-value" style="font-size:40px;color:${color}">${eps.toFixed(3)}</div>
+      <div class="kpi-label" style="margin-top:4px">Cumulative ε</div>
+      <div class="progress-track" style="margin-top:16px;height:12px"><div class="progress-fill" style="width:${pct}%;background:${color}"></div></div>
+      <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--text-muted)">
+        <span>0</span><span>Budget: ε = ${budget.toFixed(1)}</span>
+      </div>
+      <div style="margin-top:16px;font-size:12px;color:var(--text-secondary)">
+        δ = ${fed.delta || '1e-5'} · Noise σ = ${fed.noise_multiplier || '—'} · Secure Aggregation: ${fed.secure_aggregation ? 'Enabled' : 'Disabled'}
+      </div>
+    </div>
+  `;
+}
+
+function renderDPConfig(fed) {
+  const rows = [
+    ['DP Mode', 'Distributed (noise added on-device)'],
+    ['Noise Multiplier (σ)', fed.noise_multiplier],
+    ['Clip Norm (C)', '2.0'],
+    ['Privacy Accountant', 'Rényi Differential Privacy (RDP)'],
+    ['Target δ', fed.delta || '1e-5'],
+    ['Final ε', fed.cumulative_epsilon?.toFixed(3)],
+    ['Rounds Composed', fed.no_rounds],
+    ['Secure Aggregation', fed.secure_aggregation ? 'SecAgg+ (pairwise masking)' : 'Disabled'],
+  ];
+  $('#dp-config-table').innerHTML = `<table>${rows.map(([k,v])=>`<tr><td>${k}</td><td class="text-right mono">${v ?? '—'}</td></tr>`).join('')}</table>`;
+}
+
+function renderExchangeTable(exchange) {
+  const parts = exchange.participants || [];
+  $('#exchange-round').textContent = exchange.round || '—';
+  if (!parts.length) { $('#exchange-table').innerHTML = '<div class="loading">No exchange data</div>'; return; }
+  const head = '<tr><th>Device</th><th>Region</th><th class="text-right">Local Examples</th><th class="text-right">Params Sent</th><th class="text-right">‖ΔW‖₂</th><th class="text-right">‖Δb‖₂</th><th class="text-right">‖Update‖₂</th></tr>';
+  const body = parts.slice(0,20).map(p => `<tr>
+    <td class="mono">${p.device}</td><td>${p.region}</td>
+    <td class="text-right">${p.local_examples}</td><td class="text-right">${p.params_sent}</td>
+    <td class="text-right mono">${p.weight_delta_l2?.toFixed(4)}</td>
+    <td class="text-right mono">${p.bias_delta_l2?.toFixed(4)}</td>
+    <td class="text-right mono">${p.update_l2?.toFixed(4)}</td>
+  </tr>`).join('');
+  $('#exchange-table').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+// ================================================================
+// SPENDING RENDERERS
+// ================================================================
+
+function renderTimingKPIs(timing, freq) {
+  if (!timing) return;
+  const items = [
+    {label:'Peak Spend Hour', value: timing.peak_hour != null ? timing.peak_hour + ':00' : '—', sub: 'Hour with highest aggregate spend'},
+    {label:'Peak Spend Day', value: timing.peak_weekday || '—', sub: 'Day with highest aggregate spend'},
+    {label:'Weekend Spend Share', value: fmtPct(timing.weekend_share_pct), sub: 'Sat + Sun as % of total spend'},
+    {label:'Salary-Day Top Candidate', value: timing.salary_day_top_days?.[0]?.day_of_month ? 'Day ' + timing.salary_day_top_days[0].day_of_month : '—', sub: 'Day of month with highest spend velocity'},
+  ];
+  $('#timing-kpis').innerHTML = items.map(i => `<div class="card kpi"><div class="kpi-value" style="font-size:22px">${i.value}</div><div class="kpi-label">${i.label}</div><div class="kpi-sub">${i.sub}</div></div>`).join('');
+}
+
+function renderHourlyChart(tod) {
+  if (!tod || !tod.length) return;
+  createChart('chart-hourly', {
+    type: 'line',
+    data: {
+      labels: tod.map(t => String(t.hour).padStart(2, '0') + ':00'),
+      datasets: [{
+        label: 'Spend Amount',
+        data: tod.map(t => t.amount),
+        borderColor: '#3B82F6',
+        backgroundColor: 'rgba(59,130,246,0.12)',
+        fill: true,
+        tension: 0.35,
+        pointRadius: 3,
+        pointBackgroundColor: '#3B82F6',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ' Spend: ₹' + fmt(ctx.raw)
+          }
+        }
+      },
+      scales: {
+        y: {
+          ticks: { callback: v => '₹' + (v / 100000).toFixed(1) + 'L' }
+        },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderDOWChart(dow) {
+  if (!dow || !dow.length) return;
+  const weekendIdx = [5, 6];
+  createChart('chart-dow', {
+    type: 'bar',
+    data: {
+      labels: dow.map(d => d.day),
+      datasets: [{
+        label: 'Spend',
+        data: dow.map(d => d.amount),
+        backgroundColor: dow.map((_, i) => weekendIdx.includes(i) ? '#F59E0B' : '#3B82F6'),
+        borderRadius: 4,
+        barThickness: 28
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ' Spend: ₹' + fmt(ctx.raw)
+          }
+        }
+      },
+      scales: {
+        y: {
+          ticks: { callback: v => '₹' + (v / 100000).toFixed(1) + 'L' }
+        },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderFreqKPIs(freq) {
+  if (!freq) return;
+  const items = [
+    {label:'Avg Transactions / Device', value: fmt(freq.avg_transactions_per_device, 0), sub:'Mean count per device'},
+    {label:'Inter-Transaction Gap', value: freq.avg_inter_txn_gap_days?.toFixed(2) + ' days', sub:'Mean time between consecutive transactions'},
+    {label:'Avg Recurring Monthly', value: fmtCur(freq.avg_recurring_monthly), sub:'Average monthly recurring commitment per device'},
+    {label:'Recurring Share of Income', value: fmtPct(freq.recurring_share_of_income_pct), sub:'Recurring obligations as % of income'},
+  ];
+  $('#freq-kpis').innerHTML = items.map(i => `<div class="card kpi"><div class="kpi-value" style="font-size:22px">${i.value}</div><div class="kpi-label">${i.label}</div><div class="kpi-sub">${i.sub}</div></div>`).join('');
+}
+
+// ================================================================
+// ANALYTICS RENDERERS
+// ================================================================
+
+function renderCatEcon(stats) {
+  if (!stats || !stats.length) return;
+  const sorted = [...stats].sort((a,b) => b.total - a.total);
+  const head = '<tr><th>Category</th><th class="text-right">Total Spend</th><th class="text-right">Share %</th><th class="text-right">Mean / Device</th><th class="text-right">Std Dev</th><th class="text-right">Gini</th><th class="text-right">Devices</th></tr>';
+  const body = sorted.map(s => `<tr>
+    <td style="font-weight:500">${s.category}</td>
+    <td class="text-right mono">${fmtCur(s.total)}</td>
+    <td class="text-right">${fmtPct(s.share_of_wallet_pct)}</td>
+    <td class="text-right mono">${fmtCur(s.mean_per_device)}</td>
+    <td class="text-right mono">${fmtCur(s.std_across_devices)}</td>
+    <td class="text-right mono">${s.gini_across_devices?.toFixed(4)}</td>
+    <td class="text-right">${s.devices_using}</td>
+  </tr>`).join('');
+  $('#cat-econ-table').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+function renderInequality(ineq) {
+  if (!ineq) return;
+  const interpret = g => g < 0.2 ? 'Low inequality' : g < 0.4 ? 'Moderate inequality' : 'High inequality';
+  $('#inequality-cards').innerHTML = `
+    <div style="margin-bottom:20px">
+      <div class="kpi-label">Spend Gini</div>
+      <div class="kpi-value" style="font-size:28px;margin-top:4px">${ineq.spend_gini?.toFixed(4)}</div>
+      <div class="kpi-sub">${interpret(ineq.spend_gini)}</div>
+    </div>
+    <div>
+      <div class="kpi-label">Income Gini</div>
+      <div class="kpi-value" style="font-size:28px;margin-top:4px">${ineq.income_gini?.toFixed(4)}</div>
+      <div class="kpi-sub">${interpret(ineq.income_gini)}</div>
+    </div>
+    <div style="margin-top:16px;font-size:11px;color:var(--text-muted)">Gini = 0 (perfect equality) → 1 (total concentration). Benchmark: UN/World Bank standards.</div>
+  `;
+}
+
+function renderSavings(sav) {
+  if (!sav) return;
+  const items = [
+    ['Population Mean', fmtPct(sav.population_mean_savings_rate_pct)],
+    ['P25', fmtPct(sav.p25)], ['P50 (Median)', fmtPct(sav.p50)],
+    ['P75', fmtPct(sav.p75)], ['P90', fmtPct(sav.p90)],
+    ['Devices with Income', sav.n_devices_with_income],
+  ];
+  $('#savings-cards').innerHTML = items.map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)"><span class="kpi-label" style="margin:0">${k}</span><span class="mono" style="font-weight:600">${v}</span></div>`).join('');
+}
+
+function renderAmountDist(dist) {
+  if (!dist) return;
+  const mean = dist.device_mean_txn_percentiles || {};
+  const med = dist.device_median_txn_percentiles || {};
+  $('#amount-dist-cards').innerHTML = `
+    <div style="margin-bottom:12px"><div class="kpi-label">Fleet Weighted Mean Txn</div><div style="font-size:20px;font-weight:700;margin-top:4px">${fmtCur(dist.fleet_weighted_mean_txn)}</div></div>
+    <table>
+      <tr><th>Percentile</th><th class="text-right">Mean Txn</th><th class="text-right">Median Txn</th></tr>
+      ${['p25','p50','p75','p90'].map(p => `<tr><td>${p.toUpperCase()}</td><td class="text-right mono">${fmtCur(mean[p])}</td><td class="text-right mono">${fmtCur(med[p])}</td></tr>`).join('')}
+    </table>
+  `;
+}
+
+function renderVendorTables(vl) {
+  if (!vl) return;
+  const hhi = vl.concentration_hhi;
+  const hhiLevel = hhi < 1500 ? 'Unconcentrated' : hhi < 2500 ? 'Moderately Concentrated' : 'Highly Concentrated';
+  const spendHead = '<tr><th>#</th><th>Vendor</th><th class="text-right">Amount</th></tr>';
+  const spendBody = (vl.top_by_spend||[]).slice(0,10).map((v,i)=>`<tr><td>${i+1}</td><td style="font-weight:500">${v.vendor}</td><td class="text-right mono">${fmtCur(v.amount)}</td></tr>`).join('');
+  $('#vendor-spend-table').innerHTML = `
+    <div style="margin-bottom:12px;display:flex;gap:16px;align-items:baseline">
+      <div><span class="kpi-label">HHI</span> <span class="mono" style="font-weight:700;font-size:16px;margin-left:4px">${fmt(hhi,1)}</span></div>
+      <span class="badge ${hhi<1500?'badge-pass':hhi<2500?'badge-warn':'badge-fail'}">${hhiLevel}</span>
+      <span style="font-size:11px;color:var(--text-muted)">${vl.n_unique_vendors_observed} unique vendors</span>
+    </div>
+    <table><thead>${spendHead}</thead><tbody>${spendBody}</tbody></table>
+  `;
+  const freqHead = '<tr><th>#</th><th>Vendor</th><th class="text-right">Frequency</th></tr>';
+  const freqBody = (vl.top_by_frequency||[]).slice(0,10).map((v,i)=>`<tr><td>${i+1}</td><td style="font-weight:500">${v.vendor}</td><td class="text-right mono">${fmt(v.count)}</td></tr>`).join('');
+  $('#vendor-freq-table').innerHTML = `<table><thead>${freqHead}</thead><tbody>${freqBody}</tbody></table>`;
+}
+
+function renderFragility(cf) {
+  if (!cf) return;
+  const tiers = cf.tier_counts || {};
+  const colors = { Resilient: '#10B981', Moderate: '#3B82F6', Vulnerable: '#F59E0B', Critical: '#EF4444' };
+  const labels = Object.keys(tiers);
+  const values = Object.values(tiers);
+
+  createChart('chart-fragility', {
+    type: 'doughnut',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: values,
+        backgroundColor: labels.map(l => colors[l] || '#94A3B8'),
+        borderWidth: 2,
+        borderColor: '#FFFFFF'
+      }]
+    },
+    options: {
+      cutout: '60%',
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 10, padding: 8, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.raw} devices`
+          }
+        }
+      }
+    }
+  });
+
+  const pcts = cf.tier_percentages || {};
+  $('#fragility-metrics').innerHTML = `
+    <div style="margin-bottom:16px">
+      ${labels.map(l=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+        <span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${colors[l]}"></span><span style="font-weight:500">${l}</span></span>
+        <span class="mono" style="font-weight:600">${tiers[l]} devices (${fmtPct(pcts[l])})</span>
+      </div>`).join('')}
+    </div>
+    <table>
+      <tr><td>Early-Month Burn Velocity</td><td class="text-right mono">${fmtPct(cf.mean_early_burn_velocity_pct)}</td></tr>
+      <tr><td>Median Runway (Days)</td><td class="text-right mono">${cf.median_runway_days}</td></tr>
+      <tr><td>Framework</td><td class="text-right" style="font-size:11px">${cf.regulatory_framework || '—'}</td></tr>
+    </table>
+  `;
+}
+
+function renderCorrelation(corr) {
+  if (!corr) return;
+  const pos = corr.top_positive_pairs || [];
+  const neg = corr.top_negative_pairs || [];
+  const makeTable = (pairs, type) => {
+    const head = `<tr><th>Category A</th><th>Category B</th><th class="text-right">ρ</th></tr>`;
+    const body = pairs.slice(0,5).map(p => `<tr><td>${p.category_a}</td><td>${p.category_b}</td><td class="text-right mono" style="color:${type==='pos'?'var(--green)':'var(--red)'}">${p.correlation > 0 ? '+' : ''}${p.correlation.toFixed(3)}</td></tr>`).join('');
+    return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  };
+  $('#correlation-tables').innerHTML = `
+    <div style="margin-bottom:16px"><div style="font-size:12px;font-weight:600;color:var(--green);margin-bottom:8px">Top Positive Correlations (Complements)</div>${makeTable(pos,'pos')}</div>
+    <div><div style="font-size:12px;font-weight:600;color:var(--red);margin-bottom:8px">Top Negative Correlations (Substitutes)</div>${makeTable(neg,'neg')}</div>
+  `;
+}
+
+function renderElasticity(cpe) {
+  if (!cpe || !cpe.matrix) return;
+  const cats = cpe.categories || [];
+  const matrix = cpe.matrix || [];
+  const n = cats.length;
+  const valToColor = v => {
+    if (v >= 0.5) return 'rgba(239,68,68,0.5)';
+    if (v >= 0.2) return 'rgba(239,68,68,0.2)';
+    if (v > 0) return 'rgba(239,68,68,0.08)';
+    if (v === 0 || v === 1) return '#F8FAFC';
+    if (v >= -0.2) return 'rgba(59,130,246,0.08)';
+    if (v >= -0.5) return 'rgba(59,130,246,0.2)';
+    return 'rgba(59,130,246,0.5)';
+  };
+  const cols = n + 1;
+  let html = `<div class="heatmap-grid" style="grid-template-columns:80px repeat(${n}, 1fr)">`;
+  // header row
+  html += '<div class="heatmap-label"></div>';
+  cats.forEach(c => { html += `<div class="heatmap-label" style="font-size:9px;writing-mode:vertical-rl;transform:rotate(180deg);height:60px">${c}</div>`; });
+  // data rows
+  for (let i = 0; i < n; i++) {
+    html += `<div class="heatmap-label" style="justify-content:flex-end;padding-right:4px;font-size:10px">${cats[i]}</div>`;
+    for (let j = 0; j < n; j++) {
+      const v = matrix[i][j];
+      html += `<div class="heatmap-cell" style="background:${valToColor(v)};font-size:9px" title="${cats[i]} ↔ ${cats[j]}: ${v.toFixed(3)}">${i===j?'—':v.toFixed(2)}</div>`;
+    }
   }
-}
-async function fetchAnalytics(){
-  document.getElementById('round-skeleton').style.display='block';
-  const rb=document.getElementById('round-body');
-  if(rb) rb.style.display='none';
-  try{
-    const r=await fetch('/api/v1/analytics');
-    if(!r.ok) throw await parseFetchError(r);
-    const d=await r.json();
-    _analytics=d;
-    hideSkeleton('round-skeleton');
-    hideError('round-error');
-    hideError('kpis-analytics-error');
-    renderRoundMetrics(d);
-    // upgrade KPI row if insights already loaded
-    if(_insights) renderKPIsCombined(_insights, _analytics);
-    else {
-      // analytics loaded before insights — KPI will be upgraded when insights arrives
-      // still hide skeleton
-      hideSkeleton('kpis-skeleton');
-    }
-  }catch(e){
-    hideSkeleton('round-skeleton');
-    showError('round-error', e);
-    showError('kpis-analytics-error', e);
-    // still render round placeholder with error vs hide body
-    const body=document.getElementById('round-body');
-    // keep body hidden; error banner visible
-    // ensure KPI row shows base KPIs if insights already loaded
-    if(_insights) renderKPIsCombined(_insights, null);
-    console.error('analytics fetch failed', e);
-  }
+  html += '</div>';
+  html += `<div style="margin-top:8px;font-size:11px;color:var(--text-muted)">Framework: ${cpe.economic_framework || 'AIDS cross-budget share sensitivity'}</div>`;
+  $('#elasticity-heatmap').innerHTML = html;
 }
 
-// Kick off both calls independently — failure in one does not block the other
-fetchInsights();
-fetchAnalytics();
+function renderCohorts(seg) {
+  if (!seg || !seg.cohorts) return;
+  const colors = ['#3B82F6','#10B981','#F59E0B','#8B5CF6','#EC4899','#14B8A6'];
+
+  createChart('chart-cohorts', {
+    type: 'doughnut',
+    data: {
+      labels: seg.cohorts.map(c => c.label),
+      datasets: [{
+        data: seg.cohorts.map(c => c.size),
+        backgroundColor: colors.slice(0, seg.cohorts.length),
+        borderWidth: 2,
+        borderColor: '#FFFFFF'
+      }]
+    },
+    options: {
+      cutout: '60%',
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 10, padding: 8, font: { size: 10 } } },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.raw} devices`
+          }
+        }
+      }
+    }
+  });
+
+  $('#cohort-cards').innerHTML = seg.cohorts.map((c,i) => `
+    <div class="cohort-card" style="border-left-color:${colors[i%colors.length]}">
+      <div class="cohort-label">Cohort ${c.cohort_id}: ${c.label}</div>
+      <div class="cohort-meta">${c.size} devices · Avg spend: ${fmtCur(c.avg_spend)} · Savings rate: ${fmtPct(c.avg_savings_rate_pct)}</div>
+      <div class="cohort-tags">${(c.top_categories||[]).map(t=>`<span class="cohort-tag">${t}</span>`).join('')}</div>
+    </div>
+  `).join('');
+}
+
+function renderBenchmarks(bm) {
+  if (!bm) return;
+  const items = [];
+  if (bm.gini) items.push({title:'Gini Coefficient', value:bm.gini.value?.toFixed(4), status:bm.gini.status, interp:bm.gini.interpretation, source:bm.gini.benchmark_source});
+  if (bm.hhi) items.push({title:'HHI (Merchant Concentration)', value:fmt(bm.hhi.value,1), status:bm.hhi.status, interp:bm.hhi.interpretation, source:bm.hhi.benchmark_source});
+  if (bm.differential_privacy) items.push({title:'Differential Privacy', value:'ε = ' + bm.differential_privacy.epsilon?.toFixed(3), status:bm.differential_privacy.status, interp:bm.differential_privacy.interpretation, source:bm.differential_privacy.benchmark_source});
+  const statusClass = s => s === 'PASS' ? 'badge-pass' : s === 'BUDGET_EXHAUSTED' ? 'badge-warn' : 'badge-fail';
+  $('#benchmark-cards').innerHTML = items.map(i => `
+    <div class="card" style="padding:16px">
+      <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:8px">${i.title}</div>
+      <div style="font-size:22px;font-weight:700;margin-bottom:4px">${i.value}</div>
+      <span class="badge ${statusClass(i.status)}">${i.status}</span>
+      <div style="font-size:11px;color:var(--text-secondary);margin-top:8px">${i.interp}</div>
+      <div style="font-size:10px;color:var(--text-muted);margin-top:4px">Source: ${i.source}</div>
+    </div>
+  `).join('');
+}
+
+// ================================================================
+// RECONCILIATION RENDERERS
+// ================================================================
+
+function renderReconciliation(C) {
+  const comps = C.comparisons || [];
+  if (!comps.length) { $('#reconciliation-table').innerHTML = '<div class="loading">No reconciliation data</div>'; return; }
+  const head = '<tr><th>Metric</th><th class="text-right">Edge Value</th><th class="text-right">Cloud Value</th><th class="text-center">Match</th></tr>';
+  const body = comps.map(c => `<tr>
+    <td style="font-weight:500">${c.metric}</td>
+    <td class="text-right mono">${typeof c.edge === 'number' ? fmt(c.edge, 2) : c.edge}</td>
+    <td class="text-right mono">${typeof c.cloud === 'number' ? fmt(c.cloud, 2) : c.cloud}</td>
+    <td class="text-center"><span class="badge ${c.match?'badge-pass':'badge-fail'}">${c.match?'✓ Match':'✗ Mismatch'}</span></td>
+  </tr>`).join('');
+  $('#reconciliation-table').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>
+    <div style="margin-top:12px;font-size:11px;color:var(--text-muted)">Validates that federated aggregation introduces zero data corruption. Edge values are device-side ground truth; Cloud values are server-side aggregates.</div>`;
+}
+
+// ================================================================
+// SYSTEM RENDERERS
+// ================================================================
+
+function renderSystemKPIs(D, graph) {
+  const items = [
+    {label:'API Status', value:'Healthy', sub:'Flask · Port 5050'},
+    {label:'Schema Version', value: D.schema_version || '—', sub:'Payload contract version'},
+    {label:'Data Generated', value: D.generated_at ? new Date(D.generated_at).toLocaleString() : '—', sub:'Last pipeline run'},
+  ];
+  $('#system-kpis').innerHTML = items.map(i=>`<div class="card kpi"><div class="kpi-value" style="font-size:18px">${i.value}</div><div class="kpi-label">${i.label}</div><div class="kpi-sub">${i.sub}</div></div>`).join('');
+}
+
+function renderSettlement(graph) {
+  if (!graph) return;
+  const rows = [
+    ['Split Events', fmt(graph.split_events)],
+    ['Total Volume', fmtCur(graph.total_volume)],
+    ['Participants', fmt(graph.participants)],
+    ['Reciprocity Rate', (graph.reciprocity*100).toFixed(1) + '%'],
+    ['Avg Settlement Days', graph.avg_settlement_days?.toFixed(1)],
+    ['Unsettled Ratio', fmtPct(graph.unsettled_ratio*100)],
+  ];
+  $('#settlement-metrics').innerHTML = `<table>${rows.map(([k,v])=>`<tr><td>${k}</td><td class="text-right mono">${v}</td></tr>`).join('')}</table>`;
+}
+
+function renderSettlers(settlers) {
+  if (!settlers || !settlers.length) { $('#settlers-table').innerHTML = '<div class="loading">No settler data</div>'; return; }
+  const head = '<tr><th>Device</th><th class="text-right">Amount Settled</th></tr>';
+  const body = settlers.slice(0,10).map(s => `<tr><td class="mono">${s.device}</td><td class="text-right mono">${fmtCur(s.settled_amount)}</td></tr>`).join('');
+  $('#settlers-table').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+function renderCentrality(hubs) {
+  if (!hubs || !hubs.length) { $('#centrality-table').innerHTML = '<div class="loading">No centrality data</div>'; return; }
+  const head = '<tr><th>Device</th><th class="text-right">Betweenness</th><th class="text-right">In-Degree</th><th class="text-right">Out-Degree</th><th class="text-right">Total Degree</th></tr>';
+  const body = hubs.slice(0,10).map(h => `<tr><td class="mono">${h.device}</td><td class="text-right mono">${h.betweenness_centrality?.toFixed(4)}</td><td class="text-right">${h.in_degree}</td><td class="text-right">${h.out_degree}</td><td class="text-right">${h.total_degree}</td></tr>`).join('');
+  $('#centrality-table').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+// ================================================================
+// ADDITIONAL ANALYTICS RENDERERS
+// ================================================================
+
+function renderRegionalPPP(ppp) {
+  if (!ppp || !ppp.length) { $('#regional-ppp-table').innerHTML = '<div class="loading">No PPP data</div>'; return; }
+  const head = '<tr><th>Region</th><th class="text-right">Devices</th><th class="text-right">Nominal Income</th><th class="text-right">Essential Spend</th><th class="text-right">Discretionary</th><th class="text-right">PPP Index</th><th class="text-right">CoL Premium</th><th class="text-right">Real Surplus</th><th>Cost Tier</th></tr>';
+  const body = ppp.map(r => `<tr>
+    <td style="font-weight:500">${r.region}</td>
+    <td class="text-right">${r.devices}</td>
+    <td class="text-right mono">${fmtCur(r.mean_nominal_income)}</td>
+    <td class="text-right mono">${fmtCur(r.mean_essential_spend)}</td>
+    <td class="text-right mono">${fmtCur(r.mean_discretionary_spend)}</td>
+    <td class="text-right mono">${r.ppp_price_index?.toFixed(1)}</td>
+    <td class="text-right mono">${r.living_cost_premium_pct >= 0 ? '+' : ''}${r.living_cost_premium_pct?.toFixed(1)}%</td>
+    <td class="text-right mono" style="color:${r.real_purchasing_power_surplus >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtCur(r.real_purchasing_power_surplus)}</td>
+    <td><span class="badge ${r.cost_tier === 'Affordable' ? 'badge-pass' : r.cost_tier === 'Expensive' ? 'badge-fail' : 'badge-warn'}">${r.cost_tier}</span></td>
+  </tr>`).join('');
+  $('#regional-ppp-table').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+function renderAnomalyOverview(ao) {
+  if (!ao) return;
+  const rows = [
+    ['Total Anomalies', fmt(ao.total_anomalies)],
+    ['Anomaly Rate', ao.anomaly_rate_per_1000_txns?.toFixed(1) + ' per 1,000 txns'],
+    ['Mean Local AUC', ao.mean_local_auc?.toFixed(4)],
+    ['Devices Measurable', ao.devices_with_measurable_auc],
+    ['Gate Target (AUC)', '≥ ' + ao.gate_target],
+    ['Gate Status', ao.gate_passed ? '✓ PASS' : '✗ REVIEW'],
+  ];
+  $('#anomaly-overview').innerHTML = `<table>${rows.map(([k,v])=>`<tr><td>${k}</td><td class="text-right mono">${v}</td></tr>`).join('')}</table>`;
+}
+
+function renderForecastOverview(fo) {
+  if (!fo) return;
+  const rows = [
+    ['Mean MAPE', fmtPct(fo.mean_mape_pct)],
+    ['Median MAPE', fmtPct(fo.median_mape_pct)],
+    ['Gate Target', '≤ ' + fmtPct(fo.gate_target_pct)],
+    ['Gate Status', fo.gate_passed ? '✓ PASS' : '✗ REVIEW'],
+  ];
+  $('#forecast-overview').innerHTML = `<table>${rows.map(([k,v])=>`<tr><td>${k}</td><td class="text-right mono">${v}</td></tr>`).join('')}</table>
+    <div style="margin-top:12px;font-size:11px;color:var(--text-muted)">MAPE = Mean Absolute Percentage Error. Back-tested on last 7 days of local spend series per device. High MAPE on sparse-data devices is expected.</div>`;
+}
+
+// ---- Boot ----
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', loadData);
+} else {
+  loadData();
+}
 </script>
 </body>
 </html>

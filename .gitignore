@@ -41,3 +41,11 @@ __pycache__/
 .coverage
 htmlcov/
 
+
+# Temporary build files
+build_ui.py
+build_everything.py
+refactor_ui.py
+refactor_others.py
+html_output.html
+new_html.html
