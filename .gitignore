@@ -41,7 +41,3 @@ __pycache__/
 .coverage
 htmlcov/
 
-# =========================
-# Local Artifacts
-# =========================
-artifacts/

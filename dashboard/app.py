@@ -44,12 +44,7 @@ _INSIGHTS_KEYS = (
 )
 
 # Extended analytics key set for internal dashboard visualization
-_ANALYTICS_KEYS = _INSIGHTS_KEYS + (
-    "fleet_summary",
-    "round_metrics",
-    "behavioural_statistics",
-    "evaluation_gates",
-)
+_ANALYTICS_KEYS = _INSIGHTS_KEYS + ("fleet_summary", "round_metrics")
 
 
 def _load_raw() -> dict:
@@ -204,30 +199,6 @@ def _require_raw() -> tuple[dict | None, tuple | None]:
 def index():
     return render_template("index.html")
 
-@app.route("/federated")
-def federated_page():
-    return render_template("federated.html")
-
-@app.route("/privacy")
-def privacy_page():
-    return render_template("privacy.html")
-
-@app.route("/spending")
-def spending_page():
-    return render_template("spending.html")
-
-@app.route("/analytics")
-def analytics_page():
-    return render_template("analytics.html")
-
-@app.route("/compare")
-def compare_page():
-    return render_template("compare.html")
-
-@app.route("/system")
-def system_page():
-    return render_template("system.html")
-
 
 # --------------------------------------------------------------------------- #
 # API v1 Routes
@@ -312,59 +283,6 @@ def api_health():
     """Service liveness and data availability health check."""
     raw = _load_raw()
     return jsonify(_ResponseBuilder(raw).health())
-
-
-@app.route("/api/comparison")
-def api_comparison():
-    """Ground truth vs dashboard aggregated data reconciliation."""
-    if os.path.exists(config.COMPARISON_DATA_PATH):
-        try:
-            with open(config.COMPARISON_DATA_PATH, encoding="utf-8") as fh:
-                return jsonify(json.load(fh))
-        except Exception as e:
-            app.logger.warning("Failed to load comparison.json: %s", e)
-    return _error_response(
-        "No comparison data available.",
-        "NO_DATA",
-        "Run `py simulate.py` first to generate ground-truth comparison data.",
-        404,
-    )
-
-
-@app.route("/api/v1/simulate_what_if", methods=["POST"])
-def api_simulate_what_if():
-    """Interactive macroeconomic counterfactual stress-test endpoint."""
-    body = request.get_json() or {}
-    inflation = float(body.get("inflation_delta_pct", 0.0))
-    discretionary = float(body.get("discretionary_reduction_pct", 0.0))
-    income = float(body.get("income_shock_pct", 0.0))
-
-    try:
-        from cloud.statistics import simulate_counterfactual
-        if os.path.exists(config.MOBILE_SUMMARIES_PATH):
-            from edge.device import CloudSummary
-            with open(config.MOBILE_SUMMARIES_PATH, encoding="utf-8") as fh:
-                raw_s = json.load(fh)
-                summaries = [CloudSummary(**s) for s in raw_s]
-        else:
-            from cloud.aggregator import load_mock
-            summaries, _ = load_mock()
-
-        res = simulate_counterfactual(
-            summaries,
-            inflation_delta_pct=inflation,
-            discretionary_reduction_pct=discretionary,
-            income_shock_pct=income,
-        )
-        return jsonify(res)
-    except Exception as err:
-        app.logger.error("Simulation failed: %s", err)
-        return _error_response(
-            "What-if simulation failed.",
-            "SIMULATION_ERROR",
-            str(err),
-            500,
-        )
 
 
 # --------------------------------------------------------------------------- #
