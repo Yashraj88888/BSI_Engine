@@ -10,6 +10,7 @@ import 'services/hive_encryption_service.dart';
 import 'services/sms_dedup_service.dart';
 import 'sms_parser.dart';
 import 'sms_service.dart';
+import 'ui/diagnostics_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -519,6 +520,31 @@ class _DashboardPageState extends State<DashboardPage> {
           OutlinedButton.icon(onPressed: _edgeForTraining.transactions.isEmpty ? null : _uploadSummary, icon: const Icon(Icons.cloud_upload_outlined), label: const Text('Upload summary')),
           OutlinedButton.icon(onPressed: _advanceRound, icon: const Icon(Icons.skip_next), label: const Text('Advance round')),
           TextButton.icon(onPressed: _fetchBootstrap, icon: const Icon(Icons.refresh), label: const Text('Refresh bootstrap')),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xff5b5ce2),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => DiagnosticsScreen(
+                  roundId: (_bootstrap?['round_id'] as num?)?.toInt() ?? 1,
+                  modelVersion: (_bootstrap?['model_version'] as num?)?.toInt() ?? 1,
+                  localExamples: _edgeForTraining.transactions.length,
+                  lossBefore: _diag?.lossBefore ?? 0.0,
+                  lossAfter: _diag?.lossAfter ?? 0.0,
+                  rawDeltaNorm: _diag?.deltaNormBefore ?? 0.0,
+                  clippedDeltaNorm: _diag?.deltaNormAfter ?? 0.0,
+                  isUploading: _busy,
+                  onRunTraining: _runTraining,
+                  onUploadSummary: _uploadSummary,
+                  onAdvanceRound: _advanceRound,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.analytics_outlined),
+            label: const Text('BSI Edge AI Diagnostics'),
+          ),
         ]),
         const SizedBox(height: 18),
         if (_diag != null) _diagnosticsCard(_diag!),

@@ -43,6 +43,16 @@ dependencies:
   shared_preferences: ^2.5.3
   permission_handler: 12.0.1
 
+  # New: SQLCipher encrypted database (§3.2)
+  sqflite: ^2.3.2
+  sqlcipher_flutter_libs: ^0.5.4
+  path: ^1.9.0
+
+  # New: Charts & formatting (§2.3)
+  fl_chart: ^0.66.2
+  intl: ^0.19.0
+  sqflite_sqlcipher: ^3.3.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
