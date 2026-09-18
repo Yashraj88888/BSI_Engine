@@ -14,7 +14,7 @@ design docs this codebase implements).
 ## 0. The one-paragraph pitch
 
 A user's expense-tracker app (today: simulated in Python; in production: your
-**Flutter** Android app) runs a **small on-device model** that privately
+**React Native** Android app) runs a **small on-device model** that privately
 categorises spend, flags anomalies, detects recurring bills and forecasts next
 month — entirely offline. Periodically, the phone trains that model a little
 further on its own data and sends **only the resulting weight/bias delta**
@@ -250,8 +250,10 @@ the real network/security layer, and validation on real data.**
 
 Grouped by what would actually break first if you tried to ship this today.
 
-### 3.1 The Flutter Android app (currently: 0% built)
-- [ ] Build the actual Flutter UI: onboarding, expense list, category/anomaly/
+### 3.1 The React Native Android app
+- [x] Build the first React Native UI shell: expense input, local insights and
+      training diagnostics in `mobile_app/`.
+- [ ] Complete production UI: onboarding, expense list, category/anomaly/
       recurring/forecast views, notifications for anomalies.
 - [ ] Android SMS-read permission flow (`READ_SMS`) + Play Store policy
       justification (SMS access is a restricted permission — needs a

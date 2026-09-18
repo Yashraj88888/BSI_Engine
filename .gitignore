@@ -53,3 +53,7 @@ dist/
 # Runtime / generated artifacts
 # =========================
 artifacts/cloud.db
+bsi_flutter_build/
+*.apk
+*.aab
+

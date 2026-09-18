@@ -335,18 +335,77 @@ py -m dashboard.app
 Both entry points write the aggregated snapshot to `artifacts/dashboard.json`
 (and `artifacts/cloud.db`); the dashboard reads from there.
 
+### React Native mobile app
+
+The first React Native client now lives in [mobile_app](mobile_app). It
+provides the Phase 1 app shell: manual JSON/SMS-shaped transaction input,
+local-preview results, category totals, forecast/anomaly/recurring summaries,
+training diagnostics, privacy-safe upload, and development round advance.
+
+```powershell
+cd mobile_app
+npm install
+npx tsc --noEmit
+npx expo start
+```
+
+For an Android emulator, the API base URL defaults to `http://10.0.2.2:5000`.
+For a physical phone on the same Wi-Fi, copy `mobile_app/.env.example` to
+`mobile_app/.env`, replace the address with the computer's LAN IP, and restart
+Expo after starting the backend with `BSI_DASHBOARD_HOST=0.0.0.0`.
+
+The React Native app performs parsing, encrypted local storage, feature
+generation, softmax training, clipping and distributed noise locally. The
+`/api/mobile/local-preview` endpoint remains available only as a Python
+reference/debug bridge; normal app uploads use `/api/mobile/summary` and
+`/api/mobile/update` and never send raw transaction records.
+
+Expo Go cannot read the device SMS inbox. The current app accepts exported or
+pasted SMS records locally through the existing `sms` JSON field. Automatic
+Android inbox ingestion requires a custom development/production build with a
+native SMS reader and Android SMS permissions; iOS does not expose general SMS
+inbox access to third-party apps.
+
+### Flutter mobile app
+
+The Flutter migration is in [mobile_flutter](mobile_flutter). It reads the
+Android SMS inbox after permission is granted, filters completed transaction
+messages, parses them locally, shows spend/category totals, and uploads only
+an aggregate summary to the existing Flask API. The native Android bridge is
+in [MainActivity.kt](mobile_flutter/android/app/src/main/kotlin/com/bsi/bsi_mobile/MainActivity.kt).
+
+```powershell
+cd mobile_flutter
+flutter pub get
+flutter run --dart-define=BSI_API_BASE_URL=http://192.168.1.5:5000
+```
+
+Build a debug APK with `flutter build apk --debug`. Android build output is
+configured at `C:/bsi_flutter_build` because Flutter 3.32's Windows artifact
+discovery misreads this workspace path when the Windows user directory
+contains a space. The APK is written to
+`C:/bsi_flutter_build/app/outputs/flutter-apk/app-debug.apk`; direct Gradle
+builds can be run with `cd mobile_flutter/android; .\\gradlew.bat app:assembleDebug`.
+
 ### Mobile test adapter
 
 The Flask app also exposes a small mobile-facing development adapter so a real
 phone app can integrate without reimplementing the cloud pipeline first.
+Open `http://127.0.0.1:5000/mobile` for a browser test bench that accepts the
+existing JSON transaction format, including records containing raw SMS text.
+The preview runs parsing, local insights, feature generation and local
+training, then the upload button sends only the privacy-safe summary and flat
+model delta.
 
 Routes:
 
-1. `GET /api/mobile/bootstrap`
-2. `GET /api/mobile/status`
-3. `POST /api/mobile/update`
-4. `POST /api/mobile/summary`
-5. `POST /api/mobile/round/advance`
+1. `GET /mobile` — browser test bench
+2. `POST /api/mobile/local-preview` — local reference edge simulation
+3. `GET /api/mobile/bootstrap`
+4. `GET /api/mobile/status`
+5. `POST /api/mobile/update`
+6. `POST /api/mobile/summary`
+7. `POST /api/mobile/round/advance`
 
 To expose the server to phones on the same Wi-Fi:
 

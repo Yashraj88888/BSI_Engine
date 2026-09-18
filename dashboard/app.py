@@ -22,9 +22,13 @@ import os
 import sqlite3
 from datetime import datetime
 
+import numpy as np
 from flask import Flask, jsonify, render_template, request
 
 import config
+from cloud import mobile_sync
+from edge.device import EdgeDevice
+from federated.client import FLClient
 
 app = Flask(__name__)
 
@@ -198,6 +202,104 @@ def _require_raw() -> tuple[dict | None, tuple | None]:
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/mobile")
+def mobile():
+    """Development mobile-client simulator for JSON and SMS-shaped input."""
+    return render_template("mobile.html")
+
+
+def _mobile_json():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        raise mobile_sync.MobileSyncError("request body must be a JSON object")
+    return payload
+
+
+@app.errorhandler(mobile_sync.MobileSyncError)
+def handle_mobile_error(error):
+    if request.path.startswith("/api/mobile/"):
+        return _error_response(str(error), "INVALID_MOBILE_REQUEST", "Check the mobile handoff contract.", 400)
+    return handle_500(error)
+
+
+@app.route("/api/mobile/bootstrap")
+def mobile_bootstrap():
+    return jsonify(mobile_sync.bootstrap_payload())
+
+
+@app.route("/api/mobile/status")
+def mobile_status():
+    return jsonify(mobile_sync.status_payload())
+
+
+@app.route("/api/mobile/update", methods=["POST"])
+def mobile_update():
+    return jsonify(mobile_sync.record_update(_mobile_json()))
+
+
+@app.route("/api/mobile/summary", methods=["POST"])
+def mobile_summary():
+    return jsonify(mobile_sync.record_summary(_mobile_json()))
+
+
+@app.route("/api/mobile/round/advance", methods=["POST"])
+def mobile_advance():
+    payload = request.get_json(silent=True) or {}
+    return jsonify(mobile_sync.advance_round(payload.get("min_updates")))
+
+
+@app.route("/api/mobile/local-preview", methods=["POST"])
+def mobile_local_preview():
+    """Run the reference edge path and return only UI-safe results."""
+    payload = _mobile_json()
+    records = payload.get("records")
+    if not isinstance(records, list) or not records:
+        raise mobile_sync.MobileSyncError("records must be a non-empty array")
+
+    device_id = str(payload.get("device_id", "browser-phone"))
+    region = str(payload.get("region", "Bengaluru"))
+    device = EdgeDevice(device_id, region)
+    device.ingest_json(records)
+    insights = device.local_insights()
+    summary = mobile_sync.asdict(device.cloud_summary())
+
+    bootstrap = mobile_sync.bootstrap_payload()
+    X, y = device.training_tensors()
+    split = max(1, int(len(y) * 0.2)) if len(y) > 1 else 0
+    client = FLClient(device_id, X[split:], y[split:], X[:split], y[:split])
+    global_flat = np.asarray(bootstrap["global_flat"], dtype=float)
+    delta, n_examples = client.local_update(
+        global_flat, round_seed=config.RANDOM_SEED, n_participants=1
+    )
+    return jsonify({
+        "device_id": device_id,
+        "region": region,
+        "summary": summary,
+        "update": {
+            "round_id": bootstrap["round_id"],
+            "model_version": bootstrap["model_version"],
+            "n_examples": n_examples,
+            "feature_dim": bootstrap["config"]["feature_dim"],
+            "n_classes": bootstrap["config"]["n_classes"],
+            "params_len": bootstrap["config"]["params_len"],
+            "delta_flat": delta.tolist(),
+            "clip_norm": bootstrap["config"]["dp_clip_norm"],
+            "noise_multiplier": bootstrap["config"]["dp_noise_multiplier"],
+            "dp_mode": bootstrap["config"]["dp_mode"],
+            "eval_examples": client.n_val,
+            "confusion_matrix": client.evaluate(global_flat)[2].tolist(),
+        },
+        "insights": mobile_sync.asdict(insights),
+        "diagnostics": {
+            "training_examples": n_examples,
+            "validation_examples": client.n_val,
+            "delta_norm": float(np.linalg.norm(delta)),
+            "round_id": bootstrap["round_id"],
+            "model_version": bootstrap["model_version"],
+        },
+    })
 
 
 # --------------------------------------------------------------------------- #

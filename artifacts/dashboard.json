@@ -1,340 +1,388 @@
 {
-  "generated_at": "2026-08-23T17:18:02",
-  "fleet": {
-    "devices": 1,
-    "total_spend": 1200.0,
-    "total_income": 5000.0,
-    "net_savings": 3800.0,
-    "anomalies_flagged": 1,
-    "recurring_monthly_commit": 300.0,
-    "forecast_next_30d": 1400.0
-  },
   "category_breakdown": [
     {
-      "category": "Food",
-      "amount": 1200.0
-    }
-  ],
-  "time_of_day": [
-    {
-      "hour": 0,
-      "amount": 0.0
+      "amount": 15520.0,
+      "category": "Food"
     },
     {
-      "hour": 1,
-      "amount": 0.0
+      "amount": 10920.0,
+      "category": "Groceries"
     },
     {
-      "hour": 2,
-      "amount": 0.0
+      "amount": 6680.0,
+      "category": "Transport"
     },
     {
-      "hour": 3,
-      "amount": 0.0
+      "amount": 6740.0,
+      "category": "Shopping"
     },
     {
-      "hour": 4,
-      "amount": 0.0
+      "amount": 4110.0,
+      "category": "Utilities"
     },
     {
-      "hour": 5,
-      "amount": 0.0
+      "amount": 2150.0,
+      "category": "Entertainment"
     },
     {
-      "hour": 6,
-      "amount": 0.0
+      "amount": 1220.0,
+      "category": "Health"
     },
     {
-      "hour": 7,
-      "amount": 0.0
+      "amount": 40800.0,
+      "category": "Rent"
     },
     {
-      "hour": 8,
-      "amount": 0.0
+      "amount": 500.0,
+      "category": "Transfer"
     },
     {
-      "hour": 9,
-      "amount": 0.0
-    },
-    {
-      "hour": 10,
-      "amount": 0.0
-    },
-    {
-      "hour": 11,
-      "amount": 0.0
-    },
-    {
-      "hour": 12,
-      "amount": 0.0
-    },
-    {
-      "hour": 13,
-      "amount": 0.0
-    },
-    {
-      "hour": 14,
-      "amount": 0.0
-    },
-    {
-      "hour": 15,
-      "amount": 0.0
-    },
-    {
-      "hour": 16,
-      "amount": 0.0
-    },
-    {
-      "hour": 17,
-      "amount": 0.0
-    },
-    {
-      "hour": 18,
-      "amount": 0.0
-    },
-    {
-      "hour": 19,
-      "amount": 0.0
-    },
-    {
-      "hour": 20,
-      "amount": 0.0
-    },
-    {
-      "hour": 21,
-      "amount": 0.0
-    },
-    {
-      "hour": 22,
-      "amount": 0.0
-    },
-    {
-      "hour": 23,
-      "amount": 0.0
+      "amount": 957.0,
+      "category": "Misc"
     }
   ],
   "day_of_week": [
     {
-      "day": "Mon",
-      "amount": 0.0
+      "amount": 10900.0,
+      "day": "Mon"
     },
     {
-      "day": "Tue",
-      "amount": 0.0
+      "amount": 9500.0,
+      "day": "Tue"
     },
     {
-      "day": "Wed",
-      "amount": 0.0
+      "amount": 11800.0,
+      "day": "Wed"
     },
     {
-      "day": "Thu",
-      "amount": 0.0
+      "amount": 10100.0,
+      "day": "Thu"
     },
     {
-      "day": "Fri",
-      "amount": 0.0
+      "amount": 13250.0,
+      "day": "Fri"
     },
     {
-      "day": "Sat",
-      "amount": 0.0
+      "amount": 15800.0,
+      "day": "Sat"
     },
     {
-      "day": "Sun",
-      "amount": 0.0
+      "amount": 18247.0,
+      "day": "Sun"
     }
   ],
-  "regions": [
-    {
-      "region": "Bengaluru",
-      "devices": 1,
-      "spend": 1200.0,
-      "income": 5000.0,
-      "top_category": "Food",
-      "avg_spend_per_device": 1200.0
-    }
-  ],
-  "group_split": {
-    "participants": 0,
-    "split_events": 0,
-    "total_volume": 0.0,
-    "reciprocity": 0.0,
-    "avg_settlement_days": 0.0,
-    "top_settlers": [],
-    "unsettled_ratio": 0.0
-  },
   "federated": {
+    "accuracy_target": 0.88,
+    "cumulative_epsilon": 5.98,
+    "delta": 1e-05,
+    "final_accuracy": 0.9012,
+    "no_rounds": false,
+    "noise_multiplier": 1.2,
+    "round_metrics": {
+      "accuracy_trend": "improving",
+      "best_accuracy": 0.9012,
+      "budget_exhausted": false,
+      "final_accuracy": 0.9012,
+      "final_epsilon": 5.98,
+      "gate_pass_rate": 0.667,
+      "region_participation": {
+        "Bengaluru": 3,
+        "Chennai": 6,
+        "Mumbai": 6
+      },
+      "total_rounds": 3,
+      "valid_rounds": 3,
+      "worst_accuracy": 0.8501
+    },
     "rounds": [
       {
-        "round": 1,
-        "participants": 2,
-        "accuracy": 1.0,
-        "macro_f1": 1.0,
-        "epsilon": 4.346,
-        "gate_passed": true,
+        "accuracy": 0.8501,
+        "epsilon": 4.9,
+        "gate_passed": false,
+        "participants": 5,
         "regions": {
           "Bengaluru": 1,
-          "Mumbai": 1
-        }
+          "Chennai": 2,
+          "Mumbai": 2
+        },
+        "round": 16
+      },
+      {
+        "accuracy": 0.882,
+        "epsilon": 5.45,
+        "gate_passed": true,
+        "participants": 5,
+        "regions": {
+          "Bengaluru": 1,
+          "Chennai": 2,
+          "Mumbai": 2
+        },
+        "round": 17
+      },
+      {
+        "accuracy": 0.9012,
+        "epsilon": 5.98,
+        "gate_passed": true,
+        "participants": 5,
+        "regions": {
+          "Bengaluru": 1,
+          "Chennai": 2,
+          "Mumbai": 2
+        },
+        "round": 18
       }
     ],
-    "final_accuracy": 1.0,
-    "accuracy_target": 0.88,
-    "macro_f1": 1.0,
-    "weighted_f1": 1.0,
-    "macro_precision": 1.0,
-    "macro_recall": 1.0,
-    "n_val_examples": 4,
-    "cumulative_epsilon": 4.346,
-    "delta": 1e-05,
-    "secure_aggregation": true,
-    "noise_multiplier": 1.2,
-    "dp_mode": "distributed"
+    "secure_aggregation": true
   },
   "federated_exchange": {
-    "round": 1,
     "participants": [
       {
-        "device": "phone-a",
-        "region": "Bengaluru",
-        "local_examples": 10,
+        "bias_delta_l2": 0.0876,
+        "device": "phone-A",
+        "local_examples": 187,
         "params_sent": 1584,
-        "weight_delta_l2": 0.0,
-        "bias_delta_l2": 0.0,
-        "update_l2": 0.0
+        "region": "Chennai",
+        "update_l2": 0.4215,
+        "weight_delta_l2": 0.4123
       },
       {
-        "device": "phone-b",
+        "bias_delta_l2": 0.0942,
+        "device": "phone-B",
+        "local_examples": 164,
+        "params_sent": 1584,
+        "region": "Chennai",
+        "update_l2": 0.4091,
+        "weight_delta_l2": 0.3981
+      },
+      {
+        "bias_delta_l2": 0.1018,
+        "device": "phone-C",
+        "local_examples": 201,
+        "params_sent": 1584,
         "region": "Mumbai",
-        "local_examples": 10,
-        "params_sent": 1584,
-        "weight_delta_l2": 0.0,
-        "bias_delta_l2": 0.0,
-        "update_l2": 0.0
-      }
-    ]
-  },
-  "distillation": {
-    "student_teacher_agreement": 0.7325,
-    "inference_ms": 0.009,
-    "latency_budget_ms": 500,
-    "meets_latency": true
-  },
-  "behavioural_statistics": {
-    "category_statistics": [
-      {
-        "category": "Food",
-        "total": 1200.0,
-        "share_of_wallet_pct": 100.0,
-        "mean_per_device": 1200.0,
-        "std_across_devices": 0.0,
-        "gini_across_devices": 0.0,
-        "devices_using": 1
-      }
-    ],
-    "vendor_leaderboard": {
-      "top_by_spend": [],
-      "top_by_frequency": [],
-      "concentration_hhi": 0.0,
-      "n_unique_vendors_observed": 0,
-      "note": "Approximate \u2014 each device reports only its top 12 vendors by spend/frequency."
-    },
-    "amount_distribution": {
-      "fleet_weighted_mean_txn": 0.0,
-      "device_mean_txn_percentiles": {
-        "p25": 0.0,
-        "p50": 0.0,
-        "p75": 0.0,
-        "p90": 0.0
+        "update_l2": 0.458,
+        "weight_delta_l2": 0.4465
       },
-      "device_median_txn_percentiles": {
-        "p25": 0.0,
-        "p50": 0.0,
-        "p75": 0.0,
-        "p90": 0.0
-      }
-    },
-    "timing_patterns": {
-      "peak_hour": 0,
-      "peak_hour_amount": 0.0,
-      "peak_weekday": "Mon",
-      "weekend_share_pct": 0.0,
-      "salary_day_top_days": []
-    },
-    "frequency_patterns": {
-      "avg_transactions_per_device": 10.0,
-      "avg_inter_txn_gap_days": 0.0,
-      "avg_recurring_monthly": 300.0,
-      "recurring_share_of_income_pct": 6.0
-    },
-    "savings_analysis": {
-      "population_mean_savings_rate_pct": 0.0,
-      "p25": 0.0,
-      "p50": 0.0,
-      "p75": 0.0,
-      "p90": 0.0,
-      "n_devices_with_income": 0
-    },
-    "regional_statistics": [
       {
+        "bias_delta_l2": 0.0791,
+        "device": "phone-D",
+        "local_examples": 178,
+        "params_sent": 1584,
+        "region": "Mumbai",
+        "update_l2": 0.3812,
+        "weight_delta_l2": 0.3729
+      },
+      {
+        "bias_delta_l2": 0.0724,
+        "device": "phone-E",
+        "local_examples": 152,
+        "params_sent": 1584,
         "region": "Bengaluru",
-        "devices": 1,
-        "mean_spend": 1200.0,
-        "std_spend": 0.0,
-        "z_score_vs_population": 0.0
+        "update_l2": 0.3637,
+        "weight_delta_l2": 0.3564
       }
     ],
-    "category_correlation": {
-      "top_positive_pairs": [],
-      "top_negative_pairs": []
-    },
-    "cohort_segmentation": {
-      "k": 0,
-      "cohorts": []
-    },
-    "inequality": {
-      "spend_gini": 0.0,
-      "income_gini": 0.0
-    },
-    "anomaly_overview": {
-      "total_anomalies": 1,
-      "anomaly_rate_per_1000_txns": 100.0,
-      "mean_local_auc": null,
-      "devices_with_measurable_auc": 0,
-      "gate_target": 0.75,
-      "gate_passed": false
-    },
-    "forecast_overview": {
-      "mean_mape_pct": 0.0,
-      "median_mape_pct": 0.0,
-      "gate_target_pct": 15.0,
-      "gate_passed": true
-    }
+    "round": 18
   },
-  "evaluation_gates": {
-    "accuracy": {
-      "value": 1.0,
-      "target": 0.88,
-      "passed": true
+  "fleet": {
+    "anomalies_flagged": 12,
+    "devices": 5,
+    "forecast_next_30d": 93300.0,
+    "net_savings": 17303.0,
+    "recurring_monthly_commit": 40800.0,
+    "total_income": 106900.0,
+    "total_spend": 89597.0
+  },
+  "fleet_summary": {
+    "accuracy_trend": "improving",
+    "budget_health": "warning",
+    "gate_pass_rate": 0.667,
+    "peak_spend_day": "Sun",
+    "peak_spend_hour": 13,
+    "savings_rate": 0.162,
+    "top_category": "Rent"
+  },
+  "generated_at": "2026-08-25T15:03:02",
+  "graph_metrics": {
+    "avg_settlement_days": 0.5,
+    "group_split": {
+      "avg_group_size": 0.0,
+      "intra_group_reciprocity": 0.0,
+      "largest_group_size": 0,
+      "multi_payer_ratio": 0.0,
+      "n_groups": 0
     },
-    "macro_f1": {
-      "value": 1.0,
-      "target": null,
-      "passed": null
+    "participants": 4,
+    "reciprocity": 0.667,
+    "split_events": 3,
+    "top_settlers": [
+      {
+        "device": "d2e4fbab",
+        "settled_amount": 1200.5
+      },
+      {
+        "device": "532eeba8",
+        "settled_amount": 450.0
+      },
+      {
+        "device": "2f6472fe",
+        "settled_amount": 250.0
+      }
+    ],
+    "total_volume": 1900.5,
+    "unsettled_ratio": 0.333
+  },
+  "model_package": {
+    "accuracy": 0.9012,
+    "distillation_temperature": 3.0,
+    "inference_ms": 0.028,
+    "latency_budget_ms": 500,
+    "meets_latency_budget": true,
+    "model_version": "v1.0.0",
+    "round_completed": 18,
+    "student_teacher_agreement": 0.7325
+  },
+  "model_version": "v1.0.0",
+  "regions": [
+    {
+      "avg_spend_per_device": 19936.33,
+      "devices": 2,
+      "income": 47600.0,
+      "region": "Mumbai",
+      "spend": 39872.65,
+      "top_category": "Rent"
     },
-    "anomaly_auc": {
-      "value": null,
-      "target": 0.75,
-      "passed": false
+    {
+      "avg_spend_per_device": 17424.12,
+      "devices": 2,
+      "income": 41500.0,
+      "region": "Chennai",
+      "spend": 34848.25,
+      "top_category": "Rent"
     },
-    "forecast_mape_pct": {
-      "value": 0.0,
-      "target": 15.0,
-      "passed": true
-    },
-    "distilled_latency_ms": {
-      "value": 0.009,
-      "target": 500,
-      "passed": true
+    {
+      "avg_spend_per_device": 14876.1,
+      "devices": 1,
+      "income": 17800.0,
+      "region": "Bengaluru",
+      "spend": 14876.1,
+      "top_category": "Rent"
     }
-  }
+  ],
+  "round_metrics": {
+    "accuracy_trend": "improving",
+    "best_accuracy": 0.9012,
+    "budget_exhausted": false,
+    "final_accuracy": 0.9012,
+    "final_epsilon": 5.98,
+    "gate_pass_rate": 0.667,
+    "region_participation": {
+      "Bengaluru": 3,
+      "Chennai": 6,
+      "Mumbai": 6
+    },
+    "total_rounds": 3,
+    "valid_rounds": 3,
+    "worst_accuracy": 0.8501
+  },
+  "schema_version": "1.0",
+  "session_id": "sim-20260825-150302",
+  "time_of_day": [
+    {
+      "amount": 0.0,
+      "hour": 0
+    },
+    {
+      "amount": 0.0,
+      "hour": 1
+    },
+    {
+      "amount": 0.0,
+      "hour": 2
+    },
+    {
+      "amount": 0.0,
+      "hour": 3
+    },
+    {
+      "amount": 0.0,
+      "hour": 4
+    },
+    {
+      "amount": 0.0,
+      "hour": 5
+    },
+    {
+      "amount": 530.0,
+      "hour": 6
+    },
+    {
+      "amount": 1970.0,
+      "hour": 7
+    },
+    {
+      "amount": 1620.0,
+      "hour": 8
+    },
+    {
+      "amount": 4550.0,
+      "hour": 9
+    },
+    {
+      "amount": 9580.0,
+      "hour": 10
+    },
+    {
+      "amount": 8750.0,
+      "hour": 11
+    },
+    {
+      "amount": 6980.0,
+      "hour": 12
+    },
+    {
+      "amount": 12442.5,
+      "hour": 13
+    },
+    {
+      "amount": 8880.0,
+      "hour": 14
+    },
+    {
+      "amount": 4420.0,
+      "hour": 15
+    },
+    {
+      "amount": 3630.0,
+      "hour": 16
+    },
+    {
+      "amount": 3130.0,
+      "hour": 17
+    },
+    {
+      "amount": 6670.0,
+      "hour": 18
+    },
+    {
+      "amount": 5520.0,
+      "hour": 19
+    },
+    {
+      "amount": 5910.0,
+      "hour": 20
+    },
+    {
+      "amount": 3120.0,
+      "hour": 21
+    },
+    {
+      "amount": 1200.0,
+      "hour": 22
+    },
+    {
+      "amount": 694.5,
+      "hour": 23
+    }
+  ]
 }

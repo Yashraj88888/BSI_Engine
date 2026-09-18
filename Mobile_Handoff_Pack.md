@@ -103,7 +103,7 @@ The app must never upload raw rows, local feature matrices, or labels.
 
 Use this stack first:
 
-1. Flutter for UI and app packaging.
+1. React Native with Expo for UI and app packaging.
 2. SQLite for local transaction storage.
 3. Platform secure storage or Android Keystore for the encryption key.
 4. Dart implementation of the current softmax model first.
@@ -112,7 +112,7 @@ Use this stack first:
 Why this is the right first step:
 
 1. the model is small enough that TFLite is not required for the first test,
-2. parity with the Python code is easier to prove in plain Dart,
+2. parity with the Python code is easier to prove in TypeScript,
 3. the backend analytics and dashboard are already built.
 
 Future upgrade path:
