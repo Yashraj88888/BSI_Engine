@@ -140,31 +140,34 @@ def generate_device_transactions(
     txns: list[Transaction] = []
 
     n_target = rng.randint(*config.TXNS_PER_DEVICE)
-    # 1) Recurring bills + salary — deterministic cadence.
-    for month in range(days // 30 + 1):
+    end_time = start + timedelta(days=days)
+    # 1) Recurring bills + salary — deterministic cadence within observation window.
+    for month in range(days // 30 + 2):
         base = start + timedelta(days=30 * month)
         # Salary
         sal_ts = base.replace(hour=10, minute=rng.randint(0, 59)) + timedelta(
             days=prof.salary_day
         )
-        vendor = rng.choice(MERCHANTS["Income"])
-        amt = _amount("Income", rng)
-        txns.append(
-            Transaction(prof.device_id, sal_ts, vendor, amt, "NETBANKING",
-                        "Income", prof.region,
-                        raw_sms=_sms(vendor, amt, "NETBANKING", sal_ts, True))
-        )
+        if sal_ts <= end_time:
+            vendor = rng.choice(MERCHANTS["Income"])
+            amt = _amount("Income", rng)
+            txns.append(
+                Transaction(prof.device_id, sal_ts, vendor, amt, "NETBANKING",
+                            "Income", prof.region,
+                            raw_sms=_sms(vendor, amt, "NETBANKING", sal_ts, True))
+            )
         # Recurring bills
         for cat, day in prof.recurring_day.items():
             ts = base.replace(hour=rng.randint(8, 21), minute=rng.randint(0, 59)) + \
                 timedelta(days=day)
-            vendor = prof.favourite[cat]
-            amt = _amount(cat, rng)
-            ch = rng.choice(["UPI", "CARD", "NETBANKING"])
-            txns.append(
-                Transaction(prof.device_id, ts, vendor, amt, ch, cat, prof.region,
-                            raw_sms=_sms(vendor, amt, ch, ts, False))
-            )
+            if ts <= end_time:
+                vendor = prof.favourite[cat]
+                amt = _amount(cat, rng)
+                ch = rng.choice(["UPI", "CARD", "NETBANKING"])
+                txns.append(
+                    Transaction(prof.device_id, ts, vendor, amt, ch, cat, prof.region,
+                                raw_sms=_sms(vendor, amt, ch, ts, False))
+                )
 
     # 2) Everyday discretionary spending — each device's own affinity-weighted
     # mix, not the population-average mix, so different devices genuinely

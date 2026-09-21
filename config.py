@@ -64,10 +64,11 @@ MODEL_VERSION = "v1.0.0"         # human-readable model tag (manual bump)
 # --------------------------------------------------------------------------- #
 FL_ROUNDS = 18                 # global training rounds
 CLIENTS_PER_ROUND = 20         # sampled participants per round (step 1)
-LOCAL_EPOCHS = 10              # on-device epochs (step 3)
-LOCAL_LR = 0.6                 # local SGD learning rate
+LOCAL_EPOCHS = 12              # on-device epochs (step 3)
+LOCAL_LR = 0.65                # local SGD learning rate
 LOCAL_BATCH = 32
-SERVER_LR = 2.0                # server-side FedAvg step size (FedOpt-style)
+SERVER_LR = 2.2                # server-side FedAvg step size (FedOpt-style)
+SERVER_LR_DECAY = 0.95         # server learning rate decay factor per round
 
 # Differential privacy — central DP with an RDP accountant (Technologies.pdf:
 # "Renyi DP on central seems to be good, in order to avoid heavy data

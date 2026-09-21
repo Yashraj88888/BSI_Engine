@@ -88,6 +88,8 @@ class FLServer:
         self._rng = random.Random(self.seed)
         self._np_rng = np.random.default_rng(self.seed)
         q = min(1.0, config.CLIENTS_PER_ROUND / max(1, len(self.clients)))
+        self.best_accuracy: float = 0.0
+        self.best_flat_weights: np.ndarray | None = None
         self.accountant = dp.RDPAccountant(
             sampling_rate=q,
             noise_multiplier=config.DP_NOISE_MULTIPLIER,
@@ -186,14 +188,20 @@ class FLServer:
         mean_delta = summed / max(1, len(indices))
         self.accountant.step()
 
-        # step 8: global update (FedOpt-style server learning rate).
-        self.global_model.set_flat(global_flat + config.SERVER_LR * mean_delta)
+        # step 8: global update (FedOpt-style server learning rate with decay).
+        lr_decay = getattr(config, "SERVER_LR_DECAY", 0.95)
+        server_lr = config.SERVER_LR * (lr_decay ** (round_idx - 1))
+        self.global_model.set_flat(global_flat + server_lr * mean_delta)
 
         # step 9: federated evaluation + gate.
         eval_metrics = self._federated_evaluate()
         acc = eval_metrics["accuracy"]
         eps = self.accountant.epsilon()
         gate = acc >= config.GATE_MIN_ACCURACY
+
+        if acc > self.best_accuracy:
+            self.best_accuracy = acc
+            self.best_flat_weights = self.global_model.get_flat().copy()
 
         region_counts: dict[str, int] = {}
         for cid in participants:
@@ -222,6 +230,8 @@ class FLServer:
     def train(self, rounds: int = config.FL_ROUNDS) -> list[RoundReport]:
         for r in range(1, rounds + 1):
             self.run_round(r)
+        if self.best_flat_weights is not None:
+            self.global_model.set_flat(self.best_flat_weights)
         return self.history
 
 
