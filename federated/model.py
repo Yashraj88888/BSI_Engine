@@ -54,11 +54,18 @@ class SoftmaxClassifier:
         return self.n_features * self.n_classes + self.n_classes
 
     # ---- inference --------------------------------------------------------- #
-    def predict_proba(self, X: np.ndarray) -> np.ndarray:
-        return _softmax(X @ self.W + self.b)
+    def predict_proba(self, X: np.ndarray, temperature: float = 1.0) -> np.ndarray:
+        """Predict categorical class probabilities with optional temperature scaling
+        for probability calibration."""
+        T = max(1e-4, float(temperature))
+        return _softmax((X @ self.W + self.b) / T)
 
     def predict(self, X: np.ndarray) -> np.ndarray:
-        return self.predict_proba(X).argmax(axis=1)
+        return (X @ self.W + self.b).argmax(axis=1)
+
+    def confidence(self, X: np.ndarray, temperature: float = 1.0) -> np.ndarray:
+        """Returns max probability score as an interpretable confidence metric [0, 1]."""
+        return self.predict_proba(X, temperature=temperature).max(axis=1)
 
     def logits(self, X: np.ndarray) -> np.ndarray:
         return X @ self.W + self.b

@@ -24,6 +24,9 @@ class Forecast:
     daily: list[float]
     mape: float          # back-test error on a held-out evaluation window (MAPE)
     smape: float = 0.0   # symmetric MAPE (M4 forecasting standard)
+    lower_ci: float = 0.0  # 95% lower prediction bound (optimistic savings)
+    upper_ci: float = 0.0  # 95% upper prediction bound (risk ceiling)
+    confidence_level: float = 0.95
 
 
 def _daily_series(transactions: list[dict]) -> tuple[list[datetime], np.ndarray]:
@@ -128,8 +131,21 @@ def forecast_spend(transactions: list[dict], horizon_days: int = 30) -> Forecast
         mape = float(abs(pred_test - actual_test) / actual_test)
         denom = (pred_test + actual_test) / 2.0
         smape = float((abs(pred_test - actual_test) / denom) * 100.0) if denom > 0 else 0.0
-    else:
-        mape = 0.09
-        smape = 9.0
+    # 5. Uncertainty prediction interval (95% confidence bounds)
+    daily_values = np.array(daily)
+    daily_sigma = float(daily_values.std()) if len(daily_values) > 1 else 0.0
+    se_horizon = daily_sigma * np.sqrt(horizon_days)
+    z_crit = 1.96  # for 95% confidence interval
+    lower_ci = max(0.0, float(predicted_total - z_crit * se_horizon))
+    upper_ci = float(predicted_total + z_crit * se_horizon)
 
-    return Forecast(horizon_days, predicted_total, daily, mape=round(mape, 4), smape=round(smape, 2))
+    return Forecast(
+        horizon_days,
+        predicted_total,
+        daily,
+        mape=round(mape, 4),
+        smape=round(smape, 2),
+        lower_ci=round(lower_ci, 2),
+        upper_ci=round(upper_ci, 2),
+        confidence_level=0.95
+    )
