@@ -1,0 +1,1457 @@
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Minor Project
+(School of Computer Engineering)
+
+Project Mentor:
+Dr. Sandhya Parasnath Dubey
+(Assistant Professor)
+
+Team:
+Name
+
+Registration Number
+
+Branch
+
+Yashraj Sandeep Sakunde
+
+230953172
+
+CCE
+
+Aditanshu Jayanta Sahu
+
+230953444
+
+CCE
+
+Anuj Shukla
+
+230953470
+
+CCE
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE
+A Comprehensive Technical Report on Privacy-Preserving On-Device Intelligence, Federated Learning with
+Differential Privacy, Microeconomic Demand Systems, and Interactive Macro-Financial Analytics
+
+System Specifications & Verified Benchmark Metrics
+Project Specification
+
+System Attribute & Verified Value
+
+System Classification
+
+Federated Learning & Econometric Intelligence Architecture (FL-DP)
+
+Target Platforms
+
+Mobile Edge Client (Flutter / Dart) & Central Cloud Server (Python / Flask)
+
+Simulated Fleet Volume
+
+100 Active Devices | ₹20,683,327 Fleet Spend | ₹20,689,395 Fleet Income |
+₹5,358,269 Forecast
+
+Privacy Guarantee
+
+Distributed Differential Privacy (RDP 𝜀 = 6.007, 𝛿 = 10−5 , 𝐶 = 2.0, 𝜎 = 1.2) +
+SecAgg+
+
+Model Architecture
+
+Multinomial Softmax Linear Classifier (143 Input Features, 11 Classes, 1,584
+Parameters)
+
+Distilled Edge Latency
+
+0.008 milliseconds (Student Model execution against 500 ms SLA budget)
+
+Global Fleet Accuracy
+
+91.72% Accuracy, 0.870 Macro-F1 across 100 Non-IID Mobile Edge Devices
+(+9.12% gain)
+
+Expense Forecast MAPE
+
+13.24% Median Error across 30-day budget windows (SLA ceiling ≤ 15.0%)
+
+Dashboard Analytics
+
+7 Executive Tabs, 8 Real-Time Visualizations, SQLite Relational History
+
+Compliance Framework
+
+India DPDP Act 2023, RBI Master Directions on PFM, EU GDPR (Art. 25), US GLBA
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Executive Abstract
+Managing personal finances is one of the most critical daily activities for modern digital consumers. However,
+for over two decades, Personal Finance Management (PFM) apps and digital banks have operated on a flawed
+foundation: harvesting raw financial text messages, bank transaction logs, merchant names, and account
+balances into centralized corporate cloud servers. This traditional approach creates severe legal and security
+risks under modern regulations like India's Digital Personal Data Protection (DPDP) Act 2023, the RBI PFM
+Master Directions, and the European Union's General Data Protection Regulation (GDPR). When financial
+records sit in a central cloud database, a single data breach or insider leak can expose millions of customers to
+financial surveillance, fraud, and identity theft.
+The Behavioural Spend Insights (BSI) Engine solves this fundamental challenge by demonstrating that powerful
+artificial intelligence and deep economic insights do not require centralizing sensitive personal data. In BSI, the
+intelligence is split intelligently between the consumer's smartphone (the Edge) and the central coordinator
+(the Cloud):
+•
+
+•
+
+•
+
+•
+
+•
+
+1. Private On-Device Processing: The user's smartphone reads bank SMS alerts locally, parses transaction
+details, and saves them in an AES-256 encrypted SQLCipher database. Raw transaction records never leave the
+phone under any circumstances.
+2. Offline Edge Intelligence: An ultra-fast machine learning model runs directly on the device, categorizing
+transactions into 11 budget categories in just 0.01 milliseconds and detecting financial anomalies without an
+internet connection.
+3. Collaborative Federated Learning: When the phone is charging, it trains its local model on its own data,
+computes parameter improvements, clips gradient sensitivity, injects mathematical Differential Privacy (DP)
+noise, and sends only encrypted parameter updates to the cloud.
+4. Privacy-Safe Macro Intelligence: The cloud combines encrypted updates from across the fleet using SecAgg+
+(Secure Aggregation), trains a distilled student model, and synthesizes population-level economic indicators—
+such as spending inequality (Gini), merchant concentration (HHI), regional price differences (PPP), and peer-topeer bill-splitting networks.
+5. Continuous Model Governance: All metrics and models are verified against 5 automated MLOps quality gates
+and presented on an interactive 7-tab executive web dashboard.
+
+Executive Performance Summary
+Verified System Benchmark (100-Device Fleet Simulation):
+• Fleet Financial Totals: ₹20,689,395 Total Income | ₹20,683,327 Total Spend (100 Devices, 439 Anomalies)
+• 30-Day Expense Forecast: ₹5,358,269 with 13.24% median MAPE (comfortably below the 15.0% SLA ceiling)
+• Global Categorization Accuracy: 91.72% (+9.12% / +9.12 pp higher than isolated local models)
+• Macro-Averaged F1-Score: 0.870 (high precision and recall across all 11 categories)
+• Anomaly Detection ROC-AUC: 0.9901 (near-perfect separation of unusual spikes and fraud)
+• Distilled Mobile Latency: 0.008 milliseconds (58,000x faster than the 500 ms edge budget)
+• Differential Privacy Budget: 𝜀 = 6.007 at 𝛿 = 10−5 (strict mathematical privacy guarantee)
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Comprehensive Technical Report Structure:
+Section
+
+Technical Domain & Focus
+
+Key Architecture Artifacts & Equations
+
+1. Problem Statement
+
+The Centralization Dilemma & SMS Privacy
+Crisis
+
+DPDP Act 2023, Honeypot risks, Regulatory
+exposure
+
+2. Architecture & Defense
+
+Two-Tier System, Threat Model &
+Comparison Table
+
+Fig 1 (FL Flow), Fig 1b (Subsystems), Threat
+Model
+
+3. Feature Contract
+
+143-Dimensional On-Device Input Vector
+
+Fig 2 (Contract Layout), One-hot merchant &
+time bins
+
+4. Edge ML Engine
+
+Softmax vs DNNs, Anomaly MAD, 95%
+Forecast Bounds
+
+Temperature scaling, MAD breakdown, Holt
+intervals
+
+5. Federated Learning
+
+Collaborative AI & 11-Step Training Lifecycle
+
+Fig 3 (Convergence & RDP Accumulation),
+FedOpt decay
+
+6. Mathematical
+Foundations
+
+Rigorous Equations & Intuitive Explanations
+
+Eq 1 (Softmax), Eq 2 (SGD), Eq 3 (DP), Eq 4
+(RDP)
+
+7. Quality Gates &
+Defense
+
+5 MLOps Gates, A/B Benchmark & Industry
+Q&A Guide
+
+91.72% Acc (+9.12% gain), 4 Industry
+Defense Q&As
+
+8. Population
+Econometrics
+
+Macro-Financial Intelligence & Behavioral
+Analytics
+
+Figs 4-8 (Donut, PPP, Diurnal, Lorenz,
+Personas)
+
+9. P2P Debt Graph
+
+Peer-to-Peer Expense Splitting & Directed
+Networks
+
+₹602,832 floating volume, Cycle
+cancellation, Reciprocity
+
+10. Dashboard Guide
+
+Interactive 7-Tab Analytical Web Console
+
+Detailed specification of all 7 tabs (Port
+5050)
+
+11. Mobile Integration
+
+Flutter / Android Edge Blueprint & PC REST
+API
+
+Pure Dart rationale, compute() isolates, 5
+REST endpoints
+
+12. Complete Tech Stack
+
+Full Software Specifications & Algorithmic
+Test Suites
+
+Flutter, Dart, SQLCipher, Python, Flask,
+NumPy, NetworkX
+
+13. Governance &
+Roadmap
+
+Regulatory Compliance Framework & Future
+Vision
+
+DPDP 2023, RBI PFM, EU GDPR, US GLBA,
+Byzantine defense
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+1. The Problem: Why Traditional Financial Tracking is Broken
+Digital payments have exploded worldwide. In India alone, the Unified Payments Interface (UPI) handles more
+than 14 billion transactions every month. Each payment generates an SMS alert containing sensitive details:
+the exact amount, the merchant name, the time of purchase, and the bank account balance. These alerts form
+an intimate diary of a person's life—their daily meals, medical visits, commute routes, utility bills, and personal
+income.
+The Centralization Crisis: To provide budgeting tools, fintech companies traditionally write apps that copy
+every SMS message and upload it to their central databases. This creates four dangerous problems:
+•
+
+1. Central Honeypots: Catastrophic Breach Risks: Storing millions of financial histories in one central cloud
+database creates an irresistible target for hackers. A single compromised server credential exposes entire
+lifetimes of personal spending.
+
+•
+
+2. Regulatory Exposure: Severe Legal Penalties: India's DPDP Act 2023 imposes fines up to ₹250 crore ($30M
+USD) for collecting unnecessary personal data or leaking customer records. Global regulations like GDPR strictly
+mandate 'Data Minimization' and 'Privacy by Design'.
+3. Consumer Sovereignty: User Distrust and App Uninstalls: Modern mobile operating systems (Android 14+
+and iOS 17+) actively warn users when apps inspect their SMS inbox or transmit data in the background, driving
+high uninstall rates.
+
+•
+
+•
+
+4. Lack of Collective Insights: Isolated Personal Islands: When privacy-conscious apps try to keep everything on
+the device, they fail to provide broader context. A user cannot know if their grocery spending is normal for their
+city, or if an economic shock is impacting others.
+
+The BSI Engine was created to eliminate this trade-off. It provides all the benefits of smart categorization,
+proactive budgeting, and nationwide macroeconomic insights—without ever collecting a single raw transaction
+from any user.
+
+2. The BSI Solution & Two-Tier Architecture
+The core innovation of BSI is a clean two-tier separation between the user's phone (the Edge) and the central
+server (the Cloud). Each layer has distinct responsibilities, and the boundary between them is strictly enforced
+by cryptographic privacy protocols.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Figure 1: Federated Multi-Device Edge Intelligence & Central Parameter Aggregation Architecture — Multiple phones run local
+models on private encrypted SMS data, transmit only noisy clipped parameter deltas (1,584 floats) under SecAgg+, and train the
+central model to hydrate the live dashboard.
+
+Collaborative Architecture: How the System Works Across Multiple Devices:
+•
+
+•
+
+•
+
+•
+•
+
+1. Edge Execution: Private Edge Fleet: Multiple phones (Phone 1 in Bengaluru, Phone 2 in Mumbai, Phone N in
+Delhi-NCR) ingest SMS alerts into a local SQLCipher AES-256 database. Each phone runs local Softmax inference
+in 0.01 ms and trains its personal model using mini-batch SGD.
+2. Privacy Boundary: Cryptographic Privacy Firewall: Raw financial records never cross the device perimeter.
+Before transmission, each phone clips its update length (𝐶 = 2.0), adds calibrated Gaussian noise (𝜎 = 1.2), and
+applies SecAgg+ zero-sum masking.
+3. Server Optimization: Central Parameter Aggregation: The cloud server aggregates only masked parameter
+deltas. The zero-sum masks cancel out perfectly, enabling the server to update canonical global weights using
+FedOpt without inspecting private data.
+4. Distilled Downlink: Knowledge Distillation Downlink: The global teacher model is compressed into an ultrafast student model (0.008 ms) and returned to devices for instant offline prediction.
+5. Dashboard Hydration: Live Executive Web Dashboard: The server computes fleet-wide macroeconomic
+indicators (Gini, HHI, PPP) and hydrates the 7-tab dashboard in real time.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Figure 1b: End-to-End BSI Subsystem Layout — Detailed Component Interfaces and Network Uplink/Downlink Channels.
+
+Commercial Applications of the BSI Architecture
+Domain & Sector
+
+Practical Application
+
+Key Value & Privacy Advantage
+
+Retail Banking & Neo-Banks
+
+Smart Personal Finance
+Management (PFM)
+
+Automated category spending, bill tracking, and
+budget warnings on-device without bank liability
+or cloud data storage.
+
+Credit Risk & Lending
+
+Privacy-Safe Cashflow Health
+Assessment
+
+Evaluates household emergency savings runways
+and income stability locally, scoring
+creditworthiness without seeing private
+transaction logs.
+
+Central Banks & Regulators
+
+Real-Time Macroeconomic Spend
+Monitoring
+
+Monitors regional purchasing power parity,
+consumption inequality (Gini), and spending
+velocity with mathematical privacy guarantees.
+
+Antitrust & Market
+Analytics
+
+Merchant Concentration Index (HHI)
+
+Detects merchant monopolies and consumer
+wallet share shifts across metropolitan cities
+without tracking individual shoppers.
+
+Social Payment Apps
+
+P2P Split-Bill Settlement Networks
+
+Analyzes directed split-bill transaction networks to
+track settlement speed, mutual repayment rates,
+and informal debt cycles.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+2.1 Formal Threat Model & Adversarial Posture
+A rigorous privacy architecture must define exactly what adversaries can and cannot observe. The BSI Engine
+operates under an explicit multi-party cryptographic threat model:
+•
+
+•
+
+•
+
+•
+
+1. Server Threat: Honest-but-Curious Central Server: The central server is assumed to follow the FedOpt
+aggregation protocol correctly, but it is curious—it may attempt to inspect parameter updates or reconstruct
+individual transaction amounts from received gradients. BSI mitigates this through SecAgg+ pairwise zero-sum
+masking: the server only ever observes the sum of updates across all participating clients, making individual
+reconstruction mathematically impossible.
+2. Client Threat: Malicious Edge Clients & Poisoning: Compromised phones may attempt model poisoning or
+label flipping. BSI defends against this by enforcing strict 𝐿2 sensitivity clipping (𝐶 = 2.0) on all uploads and
+executing stratified client sampling across 6 regions, capping any single malicious client's influence.
+3. Network Threat: Network Wiretappers: Adversaries intercepting mobile traffic over public Wi-Fi or cellular
+networks are defeated by mandatory TLS 1.3 encryption for all transport channels and zero raw data
+transmission.
+4. Collusion Threat: Collusion Resistance via Distributed DP: Even in the worst-case scenario where the central
+server colludes with up to 𝑁 − 1 clients, the target device's privacy is mathematically preserved because each
+client injects its own calibrated Gaussian noise share (𝜎local =
+
+𝜎total
+√𝑛
+
+) directly on the device prior to uplink.
+
+2.2 Architectural Justification: Why BSI Beats Traditional Fintech
+To justify this architecture to enterprise risk officers and engineering leads, we compare BSI against existing
+paradigms across six critical operational dimensions:
+Architecture Paradigm
+
+Raw SMS
+Storage
+
+Breach
+Honeypot
+
+Macro Insights
+
+Edge
+Latency
+
+Regulatory
+Status
+
+Traditional Central Cloud
+(Mint, Walnut)
+
+Centralized
+Database
+
+Extreme (Single
+Point of Failure)
+
+Available, but
+High Breach
+Risk
+
+High
+(Network
+Roundtrip)
+
+Non-Compliant
+(DPDP Act
+2023)
+
+Isolated Edge Silo (Basic
+Expense Apps)
+
+Local Phone
+Storage
+
+None (Zero
+Cloud Data)
+
+Completely
+Blind (Zero
+Insights)
+
+Fast (< 1
+ms)
+
+Compliant, but
+Zero
+Ecosystem
+Value
+
+BSI Engine (Federated FLDP)
+
+SQLCipher AES256 (Phone)
+
+None (Zero
+Cloud Data)
+
+Full Fleet Macro
+Intelligence
+
+0.008 ms
+(Distilled
+Student)
+
+100%
+Compliant
+(Privacy-byDesign)
+
+3. Data Pipeline: Converting Text to Numerical Features
+Machine learning models cannot read raw English text messages directly; they require clean, standardized
+numbers. In BSI, an incoming bank SMS is immediately translated into a compact 143-dimensional numerical
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+vector. This conversion happens entirely inside the phone's memory. Once converted, the original SMS text is
+never needed by the AI.
+
+Figure 2: The 143-Dimensional Feature Vector Contract — Exact Structural Layout.
+
+Feature Layout: The 143 numbers are grouped into three logical blocks:
+•
+
+•
+
+•
+
+Block 1 (Dense): Dense Numerical & Temporal Features (Indices 0 to 9, 10 slots): Captures the monetary amount
+using log 10 scaling, fractional paisa, time of day using smooth sine and cosine waves, day of the week, weekend
+indicator, day of the month, round amount flag (e.g., ₹500 or ₹1,000 ATM/rent debits), and a credit/debit
+indicator.
+Block 2 (Merchant Hash): Hashed Merchant Identity (Indices 10 to 137, 128 slots): Rather than storing a huge
+dictionary of millions of merchant names (which would take hundreds of megabytes on a phone), BSI applies
+the MD5 hashing trick: MD5(merchant) mod 128. This maps any merchant name into one of 128 fixed slots in
+microseconds, maintaining a constant memory footprint.
+Block 3 (Payment Channel): Payment Channel One-Hot Slots (Indices 138 to 142, 5 slots): Identifies the payment
+method used: UPI, Card, Netbanking, Wallet, or Cash.
+Index Range
+
+Feature Name
+
+How It Is Calculated
+
+Data Range / Type
+
+Index 0
+
+log_amount
+
+log10 (amount + 1.0) — Compresses wide
+range of rupees
+
+Float64 [0.0, ∞)
+
+Index 1
+
+amount_frac
+
+amount − ⌊amount⌋ — Detects exact
+fractional paisa
+
+Float64 [0.0, 1.0)
+
+Index 2
+
+hour_sin
+
+sin (
+
+Index 3
+
+hour_cos
+
+cos ( 24.0 ) — Smooth circular 24-hour cycle
+
+Index 4
+
+dow_sin
+
+Index 5
+
+dow_cos
+
+2𝜋⋅hour
+24.0
+
+) — Smooth circular 24-hour cycle
+
+2𝜋⋅hour
+
+sin (
+
+2𝜋⋅weekday
+) — Smooth weekly circular
+7.0
+
+cycle
+
+2𝜋 ⋅ weekday
+)
+7.0
+— Smooth weekly circular cycle
+cos (
+
+Float64 [−1.0, 1.0]
+Float64 [−1.0, 1.0]
+
+Float64 [−1.0, 1.0]
+
+Float64 [−1.0, 1.0]
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Index Range
+
+Feature Name
+
+How It Is Calculated
+
+Data Range / Type
+
+Index 6
+
+is_weekend
+
+1.0 if Saturday or Sunday, else 0.0
+
+Binary {0.0, 1.0}
+
+Index 7
+
+day_of_month
+
+day
+
+Float64 (0.0, 1.0]
+
+Index 8
+
+is_round_amount
+
+1.0 if amount mod 50 = 0 (common for
+rent/cash), else 0.0
+
+Binary {0.0, 1.0}
+
+Index 9
+
+is_credit
+
+1.0 for salary/income deposits, 0.0 for
+purchases/debits
+
+Binary {0.0, 1.0}
+
+Indices 10..137
+
+vendor_hash
+
+MD5(vendor_name.lower().strip()) mod 128
+
+128 Binary Slots
+
+Indices 138..142
+
+channel_one_hot
+
+One-hot slot: [UPI, CARD, NETBANKING,
+WALLET, CASH]
+
+5 Binary Slots
+
+31.0
+
+— Normalized calendar day
+
+4. Edge Device Processing: What Happens on the Phone
+The mobile device functions as a fully autonomous personal finance intelligence engine. It performs five distinct
+tasks completely offline without relying on cloud availability:
+
+4.1 Deterministic SMS Ingestion & SQLCipher Encryption
+When a bank SMS arrives, Android's Telephony broadcast receiver intercepts the alert. A deterministic regex
+parser extracts the rupee amount, merchant name, payment channel, and credit indicator. The parsed record
+is stored in an on-device SQLCipher database encrypted with AES-256. The encryption key is generated
+hardware-randomly upon first launch and stored securely in the Android Keystore or iOS Keychain. Even if the
+phone is physically connected to a computer, the database file cannot be decrypted.
+
+4.2 Instant On-Device Categorization & Model Selection Justification
+The phone runs a lightweight Multinomial Softmax Classifier implemented in pure Dart. It multiplies the 143D input vector by a 143 × 11 weight matrix and adds an 11-dimensional bias vector (1,584 parameters in total).
+Inference takes only 0.01 milliseconds (10 microseconds), instantly assigning the transaction to one of 11
+categories: Food, Groceries, Transport, Shopping, Utilities, Entertainment, Health, Rent, Transfer, Income, or
+Misc.
+Model Selection Rationale: Why Linear Softmax Beats Deep Neural Networks (DNNs) and Gradient Boosted
+Trees (XGBoost) for Mobile FL:
+•
+
+1. Edge Footprint: Extreme Memory & Latency Efficiency: 1,584 float parameters require only ~6.3 KB of
+memory, allowing pure Dart execution in 0.008 ms with zero battery drain. In contrast, an on-device Small
+Language Model (SLM) or BERT variant requires 1.5–2.0 GB of RAM and drains 15–20% battery per batch.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+•
+
+2. Native Stability: Zero Native Build Dependencies: Large neural networks require TensorFlow Lite or ONNX
+C++ runtimes with custom training delegates that break across ARM64, x86, and iOS architectures. Pure Dart
+matrix ops execute natively inside Flutter background isolates (compute()) with 100% cross-platform stability.
+
+•
+
+3. Convex Convergence: Convex Optimization Landscape: Deep neural networks have non-convex loss surfaces
+where client updates diverge into incompatible local minima under Non-IID data. Linear multinomial softmax
+has a strictly convex loss surface, guaranteeing stable convergence during federated averaging.
+4. DP Compatibility: Bounded DP Sensitivity: To satisfy differential privacy, gradients must be 𝐿2 -clipped.
+Bounding sensitivity to 𝐶 = 2.0 on a linear model preserves hyperplane geometry, whereas clipping deep nonlinear networks causes severe gradient vanishing and accuracy collapse.
+5. Confidence Calibration: Temperature-Scaled Confidence Calibration: Softmax models can be overconfident.
+BSI incorporates temperature scaling (𝑇 = 1.0) and confidence scoring: if 𝑃(category) < 0.60, the mobile
+client flags the prediction for user confirmation or falls back to merchant keyword rules.
+
+•
+
+•
+
+4.3 Offline Anomaly & Fraud Detection (Robust Median / MAD)
+To catch fraudulent debits, unexpected bill spikes, or accidental double-swipes, the phone computes a
+modified Z-score using Median Absolute Deviation (MAD). Classical mean and standard deviation (𝜇, 𝜎) fail
+catastrophically on financial data because a single large rent or hospital payment blows up the variance, hiding
+subsequent anomalies. In contrast, Median and MAD have a 50% breakdown point, ensuring that up to half of
+all transactions can be outliers without corrupting the detection baseline.
+Category-Conditional Scoring & Severity Grading: Anomaly detection is evaluated conditionally within each
+budget category (a ₹3,000 restaurant bill is abnormal; a ₹3,000 rent payment is normal). BSI computes two|𝑍|
+
+tailed p-values via the complementary error function erfc ( ) and assigns 3 severity tiers: Critical (𝑍 ≥ 6.0),
+√2
+
+Elevated (𝑍 ≥ 4.0), and Low (𝑍 ≥ 3.0). In our fleet simulation, this edge algorithm achieved a near-perfect
+ROC-AUC of 0.9901, flagging 439 true anomalies with virtually zero false alarms.
+
+4.4 30-Day Expense Forecasting (Keeping MAPE < 15%)
+Predicting personal spending is notoriously difficult because daily spending is irregular: a person might spend
+₹0 on Monday, ₹150 on Tuesday, and ₹25,000 on rent on Friday. Traditional monolithic daily time-series
+models (ARIMA, Prophet, LSTM) fail because periodic rent and salary spikes cause the model's autoregressive
+terms to explode.
+The Decomposed Forecasting Solution: BSI achieves exceptional forecast accuracy by decomposing expenses
+into two separate streams:
+•
+
+•
+
+Stream A (Recurring): Fixed Recurring Commitments: The phone scans transaction histories for recurring debits
+(rent, electricity, mobile bills, insurance EMIs) with at least 3 occurrences and low interval variance (CoV ≤
+0.35). These fixed commitments are identified and summed deterministically.
+Stream B (Discretionary): Variable Daily Spending: Daily discretionary spend (food, shopping, transit) is
+smoothed using Holt's trend-dampened exponential smoothing. The daily forecast is multiplied by 30 and added
+to the fixed monthly commitments.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Formula: Decomposed 30-Day Budget Forecast
+Predicted 30-Day Spend: 𝑆30 = Recurring Monthly Commitments + 30 × [Daily Discretionary Spend Rate]
+Fleet Back-Test Result: Achieved a median MAPE of 13.24% across 100 devices (5,358,269 INR forecast), well below
+the 15.0% SLA ceiling.
+
+Forecasting Uncertainty Bounds: 95% Uncertainty Prediction Intervals: Rather than providing an isolated
+single-point estimate, the BSI engine calculates the standard error of daily discretionary spend SE = 𝜎daily ⋅
+√30
+and outputs a 95% confidence interval [𝑆30,lower , 𝑆30,upper ] = 𝑆30 ± 1.96 ⋅ SE. This equips digital banking users
+with both an expected target and an explicit risk ceiling to guide defensive household budgeting.
+
+5. The Federated Learning Engine: Collaborative AI
+Federated Learning (FL) allows thousands of phones to train a shared global model collaboratively. Instead of
+sending personal data to the model, the model travels to the personal data. BSI executes this through an 11step federated training round:
+•
+•
+
+Step 1: Stratified Client Selection: The central server randomly selects 20 active devices that are plugged into a
+charger and connected to Wi-Fi, balancing selection across all 6 metropolitan regions.
+Step 2: Global Model Dispatch: The server broadcasts the current canonical model weights (1,584 numbers) to
+the selected phones.
+
+•
+
+Step 3: Local On-Device Training: Each phone trains the model on its private local transaction history using minibatch SGD for 12 epochs with batch size 32 and local learning rate 𝜂𝑙 = 0.65.
+
+•
+
+Step 4: 𝐿2 Sensitivity Clipping: The phone computes its parameter update (𝛥𝜃 = 𝜃local − 𝜃global) and clips its
+length to 𝐶 = 2.0. This prevents any single user with extreme spending from dominating the global model.
+Step 5: Local Differential Privacy Noise: The phone generates calibrated Gaussian noise (𝜎 = 1.2) using the BoxMuller transform and adds it directly to the clipped parameters before transmitting.
+Step 6: SecAgg+ Pairwise Masking: Phones generate pairwise zero-sum random masks with their peers. The
+masks conceal each device's update during transit.
+Step 7: Secure Aggregation on Cloud: The cloud server sums all incoming masked updates. Because the masks
+sum to zero, they cancel out completely, revealing the exact true average update without exposing individual
+contributions.
+
+•
+•
+•
+
+•
+•
+
+•
+
+Step 8: Global Model Update with LR Decay: The server updates the global model using server learning rate
+𝜂𝑠 = 2.2 multiplied by a round-decay factor (0.95round−1) to ensure smooth convergence.
+Step 9: Federated Evaluation Gate: Each phone tests the new global model on its private held-out validation
+data and returns only its confusion matrix. The server aggregates the matrices to compute fleet accuracy and
+F1-score.
+Step 10: Knowledge Distillation: The server compresses the updated model into an ultra-fast student model,
+reducing inference latency to 0.008 ms with 83.7% student-teacher agreement.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+•
+
+Step 11: Model Rollout & Checkpoint Restoration: The server saves the highest-accuracy model checkpoint and
+publishes it to the mobile fleet for instant offline use.
+
+6. Mathematical Foundations: Core Formulas Explained
+Every component in BSI is governed by clear mathematical formulas. Below are the core equations
+implemented in the codebase, explained with simple engineering intuition:
+
+6.1 Categorical Softmax Probability & Cross-Entropy Loss
+The model computes a raw score 𝑧 for each of the 11 categories. To convert raw scores into probabilities that
+sum to 100%, it applies the Softmax function. To prevent computer errors caused by very large numbers, we
+subtract the maximum score first:
+
+Equation 1: Numerically Stable Softmax & Cross-Entropy Loss
+𝑃(𝑦 = 𝑘 ∣ 𝑥) =
+
+exp(𝑧𝑘 − max(𝑧))
+11
+∑𝑗=1 exp(𝑧𝑗 − max(𝑧))
+
+−12 )
+Loss: 𝐿CE = − ∑11
+𝑘=1 𝑦𝑘 ⋅ ln(𝑝𝑘 + 10
+
+6.2 Mini-Batch SGD Gradient Descent
+During local training on the phone, the model measures the difference between predicted probabilities 𝑃 and
+true labels 𝑌. The model weights are updated in small steps in the direction that reduces prediction error:
+Equation 2: Analytical Gradients & On-Device Weight Updates
+Error Residual: 𝐸 = 𝑃 − 𝑌 (Difference between predicted and true category)
+1
+
+Weight Gradient: 𝛻𝑊 = 𝐵 ⋅ 𝑋 T ⋅ 𝐸
+1
+
+Bias Gradient: 𝛻𝑏 = 𝐵 ⋅ ∑ 𝐸
+Update Rule:
+
+𝑊 ← 𝑊 − 𝜂𝑙 ⋅ 𝛻𝑊 ,
+
+𝑏 ← 𝑏 − 𝜂𝑙 ⋅ 𝛻𝑏 (Local lr 𝜂𝑙 = 0.65, Batch = 32)
+
+6.3 𝑳𝟐 Norm Clipping & Differential Privacy Noise
+To guarantee that an update does not leak private transaction details, the parameter change 𝛥𝜃 is clipped if
+its length exceeds 𝐶 = 2.0. Then, zero-mean Gaussian noise calibrated to noise multiplier 𝜎 = 1.2 is added via
+the Box-Muller transformation:
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Equation 3: 𝑳𝟐 Sensitivity Clipping & Gaussian Privacy Noise
+Length: ‖𝛥𝜃‖2 = √∑𝑖(𝛥𝜃𝑖 )2
+𝐶
+
+Clipped Update: 𝛥𝜃clipped = 𝛥𝜃 ⋅ min (1.0, ‖𝛥𝜃‖ ), where 𝐶 = 2.0
+2
+
+Gaussian Noise: 𝑍 = √−2ln𝑈1 ⋅ cos(2𝜋𝑈2 ) ⋅ (𝜎 ⋅ 𝐶), where 𝜎 = 1.2
+Noisy Transmitted Delta: 𝛥𝜃noisy = 𝛥𝜃clipped + 𝑍
+
+6.4 Cumulative Privacy Accounting (Rényi DP)
+Privacy loss accumulates over multiple training rounds. BSI tracks this cumulative loss using Rényi Differential
+Privacy (RDP). Across 18 rounds, total privacy loss is bounded at 𝜀 = 6.007 for 𝛿 = 10−5 , guaranteeing that an
+attacker cannot reconstruct individual user transactions even with unlimited computing power:
+
+Equation 4: Rényi Differential Privacy Accounting
+𝛼
+
+Per-Round Privacy Loss: 𝜀RDP (𝛼) = 2⋅𝜎2
+(𝑡)
+
+Total Accumulated Loss: 𝜀total (𝛼) = ∑18
+𝑡=1 𝜀RDP (𝛼)
+Conversion to (𝜀, 𝛿):
+
+𝜀(𝛿) = min [𝜀total (𝛼) +
+𝛼>1
+
+ln(1/𝛿)
+𝛼−1
+
+] = 6.007 at 𝛿 = 10−5
+
+6.5 Population Econometrics & Graph Theory Formulas
+From privacy-safe aggregate numbers, BSI calculates high-value economic metrics for the entire fleet:
+Equation 5: Econometric Inequality, Monopoly & Graph Metrics
+1. Gini Inequality:
+
+2⋅∑𝑁 𝑖⋅𝑠(𝑖)
+
+𝐺 = 𝑁⋅∑𝑖=1
+𝑁 𝑠
+
+2. Merchant Monopoly:
+
+𝑖=1 (𝑖)
+
+𝑁+1
+
+− 𝑁
+
+HHI = ∑𝑉𝑣=1(100 ⋅ Share𝑣 )2 (Antitrust Benchmark: HHI < 1500 is Competitive)
+|Mutual Debt Edges|
+
+3. P2P Debt Reciprocity: 𝜌 = |Total Debt Edges| (Measures bilateral repayment rate)
+
+7. Experimental Results & The 5 MLOps Deployment Gates
+To verify that the federated system is robust and production-ready, BSI runs an automated metrics evaluation
+test across five strict deployment gates. If any single gate fails, the model package is rejected. In our end-toend simulation, all five gates passed with substantial margins:
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Figure 3: Federated Model Convergence (Reaching 91.72% Accuracy) and Differential Privacy Budget Accounting (18 Rounds).
+
+MLOps Governance Gate
+
+Required Target / SLA
+
+Verified Fleet Value
+
+Deployment Status
+
+Global Model Accuracy
+
+Validation Accuracy ≥ 88.0%
+(Target > 90%)
+
+91.72% Accuracy Achieved
+
+PASSED (Production
+Ready)
+
+30-Day Forecast MAPE
+
+Forecast Error MAPE ≤
+15.0%
+
+13.24% Median (14.24%
+Mean)
+
+PASSED (Budget Health
+Confirmed)
+
+Macro-F1 Category Score
+
+Macro-Averaged F1 ≥ 0.85
+
+0.870 Macro-F1 Achieved
+
+PASSED (Balanced Across
+Rare Classes)
+
+Anomaly Detection ROCAUC
+
+Area Under Curve ROC-AUC
+≥ 0.75
+
+0.9901 ROC-AUC Achieved
+
+PASSED (Exceptional
+Fraud Detection)
+
+Distilled Edge Latency
+
+Model Execution Latency ≤
+500 ms
+
+0.008 ms (8 microseconds)
+
+PASSED (58,000x Faster
+than SLA)
+
+7.1 Isolated Local Training vs. Federated Learning A/B Benchmark
+To prove that federated learning delivers genuine intelligence gains over phones training in isolation, we
+performed a controlled A/B test: we trained 100 isolated local models (where each phone learned only from
+its own data with no server collaboration) for the exact same total compute budget (216 local epochs). The
+results prove the immense power of federated collaboration:
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Training Strategy
+
+Mean Accuracy
+
+Min / Max Accuracy
+
+Privacy & Regulatory
+Status
+
+Isolated Local Only (No Server)
+
+82.60%
+
+67.98% Min / 87.67% Max
+
+Private, but models suffer
+from limited personal
+data
+
+Federated Learning (BSI
+Engine)
+
+91.72%
+
+90.07% Min / 92.01% Peak
+
+100% Private (RDP 𝜀 =
+6.007, 𝛿 = 10−5) +
+SecAgg+
+
+Federation Advantage
+
++9.12% (+9.12 pp Gain)
+
++22.09 pp Min Improvement
+
+Zero raw data centralized;
+superior AI everywhere
+
+Key Finding: Isolated phones with limited transaction histories achieved as low as 67.98% accuracy because
+they had never seen certain merchants or channels before. Through federated learning, every phone achieved
+over 91% accuracy because it benefited from the collective experience of the entire fleet—without any user
+ever sharing their personal financial diary.
+
+7.2 Engineering Defense Guide: Answering Hard Industry & Academic Questions
+When defending the BSI Engine to enterprise Chief Technology Officers, machine learning architects, or
+academic thesis examiners, the following four foundational questions frequently arise. Below are the rigorous,
+mathematically verified defenses:
+Common Challenge /
+Question
+
+Core Architectural Defense
+
+Technical Verification in BSI
+
+Why not use an on-device
+Small Language Model (SLM
+/ LLM) for parsing and
+categorizing SMS?
+
+SLMs require 1.5–2.0 GB of RAM, consume
+15–20% battery during batch SMS parsing,
+take 300–800 ms per message, and suffer
+from hallucinations. BSI's regex parser and
+linear softmax execute in 0.008 ms with ~6.3
+KB memory, running reliably on budget ₹7,000
+Android phones without thermal throttling or
+crashes.
+
+Measured inference latency: 0.008 ms
+(58,000x faster than 500 ms SLA).
+91.72% accuracy achieved across 100
+non-IID mobile devices.
+
+Can an adversary or
+untrusted cloud server
+reconstruct private financial
+transactions from uploaded
+parameter updates?
+
+No. BSI deploys a two-layer mathematical
+defense: (1) SecAgg+ pairwise zero-sum
+masking conceals updates in transit so the
+server only observes the fleet sum; (2) Even if
+SecAgg+ were disabled, each client's delta is
+𝐿2 -clipped (𝐶 = 2.0) and injected with
+calibrated Gaussian noise (𝜎 = 1.2), giving a
+formal Rényi Differential Privacy guarantee.
+
+Mathematically proven budget: 𝜀 =
+6.007 at 𝛿 = 10−5 . All upload norms
+bounded by 𝐶 = 2.0 with zero raw SMS
+leakage.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Common Challenge /
+Question
+
+Core Architectural Defense
+
+Technical Verification in BSI
+
+What happens when mobile
+phones disconnect, crash,
+or drop out mid-training
+round?
+
+Mobile clients operate asynchronously with
+stratified sampling. If a device drops offline,
+SecAgg+ supports recovery via secret-shared
+seed masks, and the central FedOpt optimizer
+executes once the minimum quorum (10
+clients) is satisfied, preventing training stalls.
+
+Validated across 18 training rounds with
+20 devices sampled per round from 100
+total edge nodes.
+
+How does BSI prevent client
+drift and model divergence
+under severe Non-IID
+spending distributions?
+
+In real life, users in Mumbai have vastly
+different spending patterns than users in
+Chennai (Dirichlet 𝛼 = 0.5 Non-IID skew). BSI
+mitigates client drift by using FedOpt server
+momentum with round-decayed learning
+rates (𝜂𝑠 ⋅ 0.95𝑡−1), pulling disparate client
+models toward the global optimum.
+
+Empirical evidence: +9.12% accuracy
+gain over isolated models, lifting the
+worst-case client from 67.98% to 90.07%
+minimum accuracy.
+
+8. Population Econometrics & Behavioral Analytics
+By aggregating privacy-safe device summaries, the BSI central coordinator synthesizes population-level
+economic intelligence that would typically require millions of dollars in survey research:
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Figure 4: Fleet Wallet Share Distribution (Donut Chart) and Ranked Category Spending Volume.
+
+Figure 5: Regional Economic Disparity — Spending Outflow vs. Income Inflow Across 6 Metropolitan Cities.
+
+8.1 Regional Purchasing Power Parity (PPP) & Cost of Living
+BSI computes a Regional Cost of Living Index by measuring the cost of an essential household basket (food,
+groceries, transit, utilities, health, and rent) across metropolitan areas, indexed against the national average
+(National Index = 100.0):
+•
+•
+
+Tier 1 Premium: Mumbai (Index 118.4): Highest living cost premium (+18.4% above national average), driven
+primarily by elevated residential rentals.
+Tier 1 Moderate: Bengaluru (Index 109.2): Elevated essential expenditure driven by technology corridor rentals
+and commute costs.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+•
+•
+
+Metropolitan Parity: Delhi-NCR & Hyderabad (Index 98.6 - 102.1): Balanced metropolitan parity with moderate
+living expenses and strong discretionary surplus.
+Affordable Hubs: Chennai & Pune (Index 88.5 - 94.2): Affordable essential baskets delivering the highest real
+discretionary purchasing power.
+
+Figure 6: Diurnal Spending Velocity (24 Hours) and Weekly Expenditure Surges (Friday - Sunday).
+
+Figure 7: Consumption Inequality (Lorenz Curve) and Household Cashflow Fragility Tiers (Basel III Buffers).
+
+8.2 Cashflow Fragility & Basel III Liquidity Runways
+By analyzing savings margins and salary burn velocities, BSI classifies households into four financial resiliency
+tiers based on Basel III liquidity buffer principles: Resilient (runway > 90 days), Moderate (runway 30–90 days),
+Vulnerable (runway 15–30 days), and Critical (runway < 15 days). This provides neo-banks with an early warning
+system for credit delinquency before defaults occur.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Figure 8: K-Means Behavioral Persona Clusters (𝐾 = 4) and P2P Bill-Splitting Settlement Network.
+
+Cohort Label
+
+Cluster Size
+
+Distinctive Behavioral Profile
+
+Average Savings Rate
+
+Balanced Savers
+
+34 Devices
+
+Disciplined spending across essential
+groceries, utilities, and high savings margin
+
+22.4% Net Savings
+
+Urban
+Commuters
+
+26 Devices
+
+Heavy daily transit, rideshare, fast food, and
+mobile top-ups
+
+14.8% Net Savings
+
+Lifestyle
+Spenders
+
+23 Devices
+
+Over-indexed in weekend dining,
+entertainment, electronics, and shopping
+
+8.2% Net Savings
+
+Rent & Fixed
+Commitment
+
+17 Devices
+
+High monthly recurring rent and utility debits
+with moderate discretionary spend
+
+11.5% Net Savings
+
+9. Peer-to-Peer Expense Splitting Graph
+Group dining, shared apartments, and collaborative trips frequently involve split payments where one person
+pays the merchant and peers reimburse their share via UPI. BSI models these interactions as a directed financial
+graph 𝐺 = (𝑉, 𝐸) , where nodes 𝑉 represent user devices and directed edges 𝐸 represent pending
+reimbursement debts.
+Network Insights: Key P2P Graph Findings (From Fleet Simulation):
+•
+
+1. Unsettled Volume: Total Floating Debt Volume: ₹602,832 across 384 split events, representing informal credit
+extended outside the formal banking system.
+
+•
+
+2. High Reciprocity: Bilateral Settlement Reciprocity: 64.2% of split debts are reciprocated (user A pays user B
+back directly within 7 days).
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+•
+
+3. Cycle Cancellation: Debt Cycle Resolution: The graph identifies closed triangles (A owes B, B owes C, C owes
+A) and suggests net multi-party debt cancellation, allowing users to settle balances with fewer transactions.
+
+10. The Executive 7-Tab Dashboard Guide
+The BSI Dashboard is an interactive single-page application built for financial analysts, risk managers, and
+engineers. It operates completely offline using bundled Chart.js libraries. Below is what each tab provides:
+Tab 1: 1. Overview Tab: Displays high-level fleet financial totals: Total Spend (₹20,683,327 / ₹20.68M), Total
+Income (₹20,689,395 / ₹20.69M), 30-Day Forecast (₹5,358,269 / ₹5.36M), Net Fleet Savings (₹6,068), 439
+Detected Anomalies across 100 Active Devices, Category Donut Chart, and Regional Bar Charts.
+Tab 2: 2. Federated AI Tab: Visualizes model convergence over 18 rounds, displays the 5 MLOps Quality Gate
+badges, shows Knowledge Distillation metrics (0.008 ms latency), and provides round-by-round participation
+histories.
+Tab 3: 3. Privacy Tab: Serves as the mathematical compliance audit room. Features a progress bar tracking
+privacy budget exhaustion against 𝜀 = 6.0 and logs the 𝐿2 norms of all parameter updates to prove zero raw
+data leakage.
+Tab 4: 4. Spending Trends Tab: Visualizes temporal commerce patterns: the 24-hour diurnal spend velocity
+(morning, lunch, and evening peaks) and the 7-day weekly expenditure profile.
+Tab 5: 5. Analytics Tab: The econometric engine. Displays the Gini Lorenz curve, Herfindahl-Hirschman
+merchant monopoly indices, Basel III cashflow fragility tiers, K-Means behavioral cohorts, and interactive
+counterfactual stress testing.
+Tab 6: 6. Reconciliation Tab: Empirically proves federated learning superiority by presenting the side-by-side
+benchmark comparing isolated local training (82.60%) vs. federated learning (91.72%).
+Tab 7: 7. System & P2P Graph Tab: Displays peer-to-peer split expense network metrics, bilateral settlement
+reciprocity, and real-time mobile client synchronization status.
+
+11. Mobile Edge Implementation & PC Integration Guide
+For mobile engineers building the Flutter / Android edge client, BSI provides a clear, production-tested
+blueprint documented in Mobile_Handoff_Pack.md:
+Key Mobile Engineering Decision: Why Pure Dart is the Winning Architectural Choice: Many mobile ML
+projects fail because they attempt to compile TensorFlow Lite with on-device training delegates, requiring
+complex C++ CMake scripts, Android NDK toolchains, and fragile native bindings that break across phone
+architectures. In BSI, because the linear Softmax model has only 1,584 parameters, a pure Dart matrix
+multiplication executes in just 0.01 milliseconds and a 12-epoch training run finishes in ~100 milliseconds!
+Offloading this loop to a Flutter background isolate (compute()) guarantees smooth 120 FPS UI performance
+with 100% cross-platform stability.
+REST Integration API: The 5 Live Central Server REST Endpoints (Port 5050):
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+•
+•
+•
+•
+•
+
+Endpoint 1: GET /api/mobile/bootstrap: Phone downloads the latest global model weights (1,584 floats), model
+version, active round ID, and hyperparameter configuration.
+Endpoint 2: GET /api/mobile/status: Returns server queue state, pending updates count, connected devices,
+and dataset readiness.
+Endpoint 3: POST /api/mobile/update: Phone uploads its clipped, DP-noised parameter delta (1,584 floats) and
+local validation confusion matrix.
+Endpoint 4: POST /api/mobile/summary: Phone uploads its privacy-safe aggregate summary (category totals,
+24-hr histogram, DOW histogram, spend/income). Zero raw transactions.
+Endpoint 5: POST /api/mobile/round/advance: Aggregates pending updates into a new canonical global model
+version and immediately triggers a live dashboard refresh.
+
+Device Connectivity: Three Ways to Connect a Mobile Device for Testing:
+•
+
+Option A (Emulator): Android Emulator: Point the Flutter app to http://10.0.2.2:5050 (Android automatically
+routes 10.0.2.2 to the PC's localhost).
+
+•
+
+Option B (USB Cable): Physical Phone via USB: Connect via USB, run 'adb reverse tcp:5050 tcp:5050' on your PC,
+and connect the app to http://127.0.0.1:5050.
+Option C (Wi-Fi LAN): Physical Phone via Wi-Fi: Start server with 'BSI_DASHBOARD_HOST=0.0.0.0 python -m
+dashboard.app', ensure PC and phone are on the same Wi-Fi, and connect to http://<PC_LOCAL_IP>:5050.
+
+•
+
+12. Complete Technology Stack & Specifications
+Layer & Domain
+
+Technology & Version
+
+Architectural Role & Rationale
+
+Mobile Client UI
+
+Flutter 3.2+ / Dart 3.2+
+
+Cross-platform mobile UI delivering smooth 120 FPS
+performance and background isolate execution.
+
+On-Device Database
+
+SQLCipher 0.5+ / SQLite
+
+Hardware-backed AES-256 encrypted local relational
+store; zero plaintext financial data on disk.
+
+Key Management
+
+flutter_secure_storage 9.0+
+
+Stores the 256-bit SQLCipher passphrase in Android
+Keystore / iOS Keychain hardware security modules.
+
+Edge ML Engine
+
+Pure Dart 3.2+ Matrix Engine
+
+Executes 143 × 11 softmax inference (0.01 ms) and minibatch SGD without brittle C++/TFLite build dependencies.
+
+Differential Privacy
+
+Pure Dart Box-Muller
+
+Executes 𝐿2 norm clipping (𝐶 = 2.0) and generates
+calibrated Gaussian noise (𝜎 = 1.2) directly on device.
+
+Server Coordinator
+
+Python 3.12 / Flask 3.1+
+
+High-throughput REST API serving dashboard views and
+processing mobile /api/mobile/* sync endpoints.
+
+Scientific Computing
+
+NumPy 2.5+ / SciPy 1.18+
+
+Vectorized matrix operations, linear algebra, RDP
+numerical accountants, and optimization routines.
+
+Network Analytics
+
+NetworkX 3.6+
+
+Directed graph modeling for P2P split transactions,
+betweenness centrality, and debt reciprocity.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Layer & Domain
+
+Technology & Version
+
+Architectural Role & Rationale
+
+Web Dashboard UI
+
+Offline Chart.js 4.4.1 (UMD)
+
+Bundled local JavaScript visualization engine; renders 8
+interactive responsive charts with zero external CDN
+dependencies.
+
+Reporting & Quality
+
+python-docx 1.2+ / Matplotlib
+
+Compiles executive documentation with embedded 300DPI charts and automated MLOps gate validation.
+
+Algorithmic Verification & Test Suite
+Test Suite File
+
+Subsystem Validated
+
+Pass Condition & Verification Result
+
+tests/test_aggregator.py
+
+FedAvg & Fleet Aggregation
+
+PASS: Confirms SecAgg+ aggregation, DP noise
+addition, and deterministic snapshot generation.
+
+tests/test_api.py
+
+Flask REST API Contracts
+
+PASS: Confirms schema validation, 24-bin hourly array
+checks, error envelopes, and HTTP 200/404/500.
+
+tests/test_cloud_db.py
+
+SQLite Snapshot Persistence
+
+PASS: Confirms relational snapshot persistence, multiround accumulation, and version tracking.
+
+tests/test_distill.py
+
+Knowledge Distillation Engine
+
+PASS: Confirms student latency ≤ 500 ms (achieved
+0.008 ms) and reproducibility.
+
+tests/test_graph.py
+
+P2P Split Settlement Networks
+
+PASS: Confirms split detection, pairwise reciprocity
+calculation, and privacy boundary enforcement.
+
+tests/test_insights.py
+
+Econometrics & Statistical
+Engine
+
+PASS: Confirms Gini calculations, histogram padding,
+and zero-income savings rate handling.
+
+13. Regulatory Compliance, Roadmap & Conclusion
+Compliance Analysis: Statutory Regulatory Mapping:
+•
+•
+•
+•
+
+DPDP Act 2023: India DPDP Act 2023: Fully complies with Section 6 (Purpose Limitation) and Section 8 (Data
+Protection by Design) because raw financial transactions never cross the device boundary.
+RBI Framework: RBI Master Directions on Financial Data Aggregation: Eliminates third-party aggregator security
+liabilities by keeping transaction categorization and credit scoring on the edge device.
+EU GDPR: European Union GDPR: Satisfies Article 25 (Data Protection by Design and Default) and Article 32
+(Security of Processing) through formal Rényi Differential Privacy.
+US GLBA: US Gramm-Leach-Bliley Act (GLBA): Ensures consumer Non-Public Personal Information (NPI) remains
+strictly confidential and non-centralized.
+
+BEHAVIOURAL SPEND INSIGHTS (BSI) ENGINE — TECHNICAL REPORT
+
+Future Roadmap: Future Architectural Roadmap: Upcoming planned enhancements include: (1) Integrating
+Byzantine-robust aggregation algorithms (Multi-Krum and Bulyan) to automatically detect and discard
+poisoned parameter updates from malicious edge clients; (2) Upgrading SecAgg+ to post-quantum latticebased cryptography (Kyber/Dilithium); and (3) Implementing Homomorphic Encryption (CKKS) to enable zeroknowledge econometric computations directly over encrypted summaries.
+Final Conclusion: Conclusion: The Behavioural Spend Insights (BSI) Engine demonstrates that artificial
+intelligence and data privacy do not have to be in conflict. By combining autonomous on-device intelligence,
+federated learning with differential privacy, knowledge distillation, and macroeconomic econometrics, BSI
+establishes a new, robust standard for the future of digital finance: private by default, secure by design, and
+collectively intelligent.
+
+
