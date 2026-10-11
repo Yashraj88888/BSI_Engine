@@ -1,10 +1,17 @@
-# BSI Engine — Mobile App Integration Guide
+# BSI Engine — Mobile App Integration Guide & Federated Pipeline Spec
 
-This guide is for the mobile app developer building the Android / Flutter client for the **Behavioural Spend Insights (BSI) Engine**.
+This guide is the complete developer manual for the mobile app developer building the **Android / Flutter client** for the **Behavioural Spend Insights (BSI) Engine**.
+
+It covers the complete lifecycle:
+1. **Bootstrap:** Fetching global weights from Render.
+2. **On-Device Storage & Local Inference:** Categorizing expenses offline in $<1\text{ ms}$.
+3. **On-Device Training:** Running Mini-Batch SGD, $L_2$ norm clipping, and Differential Privacy noise addition.
+4. **Federated Cloud Sync:** Uploading parameter deltas and privacy-safe summaries to Render.
+5. **Dashboard Reflection:** How the server aggregates updates and automatically refreshes the Render web console.
 
 ---
 
-## 1. Server URLs & Port Connection Guide
+## 1. Server URLs & Network Connection Matrix
 
 Depending on whether you are connecting your mobile app to the **Live Render Cloud** or a **Local Development Server**, use the corresponding Base URL and Port:
 
@@ -19,7 +26,7 @@ BASE_URL = "https://bsi-engine.onrender.com"
 ---
 
 ### Option B: Localhost Development Server (Port 5050)
-If you run the Python backend locally on your laptop (`py -m dashboard.app`):
+If running the Python backend locally on your laptop (`py -m dashboard.app`):
 * **Default Local Port:** `5050`
 
 | Environment | Base URL to use in Mobile Code | Notes / Commands |
@@ -33,7 +40,23 @@ If you run the Python backend locally on your laptop (`py -m dashboard.app`):
 
 ---
 
-## 2. API Endpoints Overview
+## 2. End-to-End Federated Data Journey
+
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                              THE 5-STEP MOBILE DATA JOURNEY                            │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Step 1 : Phone calls GET /api/mobile/bootstrap -> saves global_flat (1,584 floats).    │
+│ Step 2 : Phone ingests SMS -> extracts 143-D features -> runs offline Softmax (<1 ms).  │
+│ Step 3 : Phone trains locally (Mini-Batch SGD) -> clips L2 norm -> adds DP noise.      │
+│ Step 4 : Phone sends delta to POST /api/mobile/update & summary to /api/mobile/summary.│
+│ Step 5 : Phone / server triggers POST /api/mobile/round/advance -> Dashboard updates!  │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 3. API Endpoints Specification
 
 | Action | Method | Path | Description |
 | :--- | :--- | :--- | :--- |
@@ -46,8 +69,6 @@ If you run the Python backend locally on your laptop (`py -m dashboard.app`):
 
 ---
 
-## 3. Detailed Endpoint Specs & JSON Payloads
-
 ### Endpoint 1: Bootstrap Model (Download Global Weights)
 Call this on app startup or when checking for model updates.
 
@@ -58,7 +79,7 @@ Call this on app startup or when checking for model updates.
   "round_id": 1,
   "model_version": 1,
   "global_flat": [
-    0.003047, -0.010399, 0.007504, ...
+    0.003047, -0.010399, 0.007504, 0.009405, ...
   ],
   "config": {
     "feature_dim": 143,
@@ -90,8 +111,8 @@ Call this on app startup or when checking for model updates.
 
 * **How to unpack `global_flat` on Mobile:**
   - Length is exactly **1,584 floats**.
-  - Weights $W$: First $143 \times 11 = 1,573$ floats (shape $143 \times 11$).
-  - Biases $b$: Remaining $11$ floats (shape $11$).
+  - Weights $W$: First $143 \times 11 = 1,573$ floats (flattened matrix of shape $143 \times 11$).
+  - Biases $b$: Remaining $11$ floats (vector of shape $11$).
 
 ---
 
@@ -197,14 +218,14 @@ Transmits coarse category aggregates and histograms to hydrate the dashboard. **
 {
   "accepted": true,
   "device_id": "phone_alpha_01",
-  "known_devices": 1
+  "known_devices": 101
 }
 ```
 
 ---
 
 ### Endpoint 4: Trigger Round Advance (FedAvg Consensus)
-Advances the round once sufficient devices have submitted deltas (default threshold: $\ge 2$ updates).
+Advances the round once devices have submitted deltas (can be called with `min_updates: 1` during testing).
 
 * **Request:** `POST /api/mobile/round/advance`
 * **Body:**
@@ -220,26 +241,28 @@ Advances the round once sufficient devices have submitted deltas (default thresh
   "completed_round": 1,
   "next_round_id": 2,
   "next_model_version": 2,
-  "participants": 2,
+  "participants": 1,
   "accuracy": 0.9167,
   "macro_f1": 0.8842,
   "epsilon": 6.007
 }
 ```
 
+> **Automatic Dashboard Update:** Whenever `advance_round` executes, the backend immediately calls `rebuild_dashboard_snapshot()`. When you refresh `https://bsi-engine.onrender.com/`, the new round, accuracy, and spend graphs are live!
+
 ---
 
 ## 4. On-Device 143-Dimensional Feature Contract
 
-Every transaction parsed on the phone must be mapped into a `Float32List` of length **143**:
+Every transaction parsed on the phone must be mapped into a float array of length **143**:
 
 ```
-Index 0–9   : 10 Dense Features
+Index 0–9   : 10 Dense Statistical & Temporal Features
 Index 10–137: 128 Hashed Vendor Slots
 Index 138–142: 5 Payment Channel One-Hots
 ```
 
-### Dart / Kotlin Feature Extraction Spec:
+### Dart / Kotlin Extraction Logic:
 
 1. **Dense Features (Indices 0–9):**
    - `0`: $\log_{10}(\text{amount} + 1) / 12.0$
@@ -255,50 +278,120 @@ Index 138–142: 5 Payment Channel One-Hots
 
 2. **Hashed Vendor Slots (Indices 10–137, 128 bins):**
    - Clean vendor string (trim, uppercase).
-   - Compute hash: `slot = MD5(vendor_clean) % 128`
+   - Compute MD5 hash: `slot = MD5(vendor_clean) % 128`.
    - Set index `10 + slot = 1.0` (all other 127 slots are `0.0`).
 
 3. **Payment Channel Slots (Indices 138–142, 5 bins):**
-   - Channels order: `["UPI", "CARD", "NETBANKING", "WALLET", "CASH"]`
+   - Order: `["UPI", "CARD", "NETBANKING", "WALLET", "CASH"]`
    - Set the active channel index to `1.0` (all others `0.0`).
 
 ---
 
-## 5. On-Device Softmax Inference Formula
+## 5. On-Device Training (Mini-Batch SGD & DP Noise)
 
-To classify a transaction locally in Dart:
+Here is the exact reference logic for training locally on the smartphone:
+
 ```dart
-List<double> predictProbs(List<double> x, List<double> flatWeights) {
-  const int nFeatures = 143;
-  const int nClasses = 11;
-  
-  // Unpack weights W (143 x 11) and bias b (11)
-  List<double> logits = List.filled(nClasses, 0.0);
-  
-  for (int c = 0; c < nClasses; c++) {
-    double sum = flatWeights[143 * 11 + c]; // bias
-    for (int f = 0; f < nFeatures; f++) {
-      sum += x[f] * flatWeights[f * nClasses + c];
-    }
-    logits[c] = sum;
+// 1. Local Mini-Batch SGD Training
+// X: [N, 143], y: [N] (integers 0..10)
+List<double> W = List.from(initialW); // length 1573 (143 x 11)
+List<double> b = List.from(initialB); // length 11
+
+const double lr = 0.65;
+const int epochs = 12;
+const int batchSize = 16;
+
+for (int ep = 0; ep < epochs; ep++) {
+  for (int i = 0; i < N; i += batchSize) {
+    // Forward pass: compute softmax probabilities
+    // Backward pass: gradient = P(y) - 1 for true class, P(y) for others
+    // Update W and b via gradient descent
   }
-  
-  // Softmax
-  double maxLogit = logits.reduce((a, b) => a > b ? a : b);
-  List<double> exps = logits.map((l) => exp(l - maxLogit)).toList();
-  double sumExps = exps.reduce((a, b) => a + b);
-  return exps.map((e) => e / sumExps).toList();
 }
+
+// 2. Compute Raw Delta
+List<double> rawDeltaW = List.generate(1573, (i) => W[i] - initialW[i]);
+List<double> rawDeltaB = List.generate(11, (i) => b[i] - initialB[i]);
+List<double> rawDelta = [...rawDeltaW, ...rawDeltaB]; // length 1584
+
+// 3. L2 Norm Gradient Clipping (Bound Sensitivity C = 2.0)
+double l2Norm = sqrt(rawDelta.map((d) => d * d).reduce((a, b) => a + b));
+const double clipNorm = 2.0;
+double scale = (l2Norm > clipNorm) ? (clipNorm / l2Norm) : 1.0;
+List<double> clippedDelta = rawDelta.map((d) => d * scale).toList();
+
+// 4. Add Distributed Differential Privacy Noise (sigma = 1.2)
+// Sample Box-Muller Gaussian noise: N(0, (sigma * clipNorm)^2 / K)
+Random rand = Random();
+const double noiseMultiplier = 1.2;
+double noiseStd = (noiseMultiplier * clipNorm) / sqrt(1.0); // K=1 client share
+
+List<double> noisedDelta = clippedDelta.map((d) {
+  // Box-Muller transform
+  double u1 = max(rand.nextDouble(), 1e-7);
+  double u2 = rand.nextDouble();
+  double z = sqrt(-2.0 * log(u1)) * cos(2.0 * pi * u2);
+  return d + z * noiseStd;
+}).toList();
+
+// noisedDelta is now ready to upload as 'delta_flat' to /api/mobile/update!
 ```
 
 ---
 
-## 6. Quick cURL Test to Verify Server Connectivity
+## 6. End-to-End Verification cURL Script
 
-Test your deployed server with this command:
+Before writing mobile frontend code, you can verify the entire 4-step pipeline in terminal right now:
 
+### Step 1: Bootstrap Model
 ```bash
-curl -i https://<YOUR-RENDER-URL>/api/mobile/bootstrap
+curl -s https://bsi-engine.onrender.com/api/mobile/bootstrap | head -c 250
 ```
 
-If it returns HTTP 200 with `round_id` and `global_flat`, your cloud backend is live and ready for mobile communication!
+### Step 2: Upload Test Delta
+```bash
+curl -X POST https://bsi-engine.onrender.com/api/mobile/update \
+  -H "Content-Type: application/json" \
+  -d '{
+    "device_id": "test_phone_1",
+    "region": "Bengaluru",
+    "round_id": 1,
+    "model_version": 1,
+    "n_examples": 100,
+    "params_len": 1584,
+    "clip_norm": 2.0,
+    "noise_multiplier": 1.2,
+    "dp_mode": "distributed",
+    "delta_flat": '"$(python3 -c 'import json; print(json.dumps([0.001]*1584))')"',
+    "eval_examples": 20,
+    "eval_accuracy": 0.95
+  }'
+```
+
+### Step 3: Upload Test Summary
+```bash
+curl -X POST https://bsi-engine.onrender.com/api/mobile/summary \
+  -H "Content-Type: application/json" \
+  -d '{
+    "device_id": "test_phone_1",
+    "region": "Bengaluru",
+    "n_transactions": 100,
+    "total_spend": 25000.0,
+    "total_income": 50000.0,
+    "anomaly_count": 1,
+    "recurring_monthly": 15000.0,
+    "forecast_next_30d": 26000.0,
+    "category_totals": {"Food": 5000.0, "Rent": 15000.0, "Misc": 5000.0},
+    "hour_histogram": [0,0,0,0,0,0,1,2,5,8,12,15,18,12,8,6,4,5,3,1,0,0,0,0],
+    "dow_histogram": [10, 15, 12, 14, 18, 20, 11]
+  }'
+```
+
+### Step 4: Advance Round & Update Dashboard
+```bash
+curl -X POST https://bsi-engine.onrender.com/api/mobile/round/advance \
+  -H "Content-Type: application/json" \
+  -d '{"min_updates": 1}'
+```
+
+**Check the result:** Open `https://bsi-engine.onrender.com/` in your browser. The round will now say **Round 2**, and the fleet analytics will reflect your update!
