@@ -115,8 +115,12 @@ LOCAL_STORAGE_KEY_ENV = "BSI_LOCAL_KEY"
 # --------------------------------------------------------------------------- #
 # Dashboard server
 # --------------------------------------------------------------------------- #
-DASHBOARD_HOST = os.environ.get("BSI_DASHBOARD_HOST", "127.0.0.1")
-DASHBOARD_PORT = int(os.environ.get("BSI_DASHBOARD_PORT", "5050"))
+#DASHBOARD_HOST = os.environ.get("BSI_DASHBOARD_HOST", "127.0.0.1")
+#DASHBOARD_PORT = int(os.environ.get("BSI_DASHBOARD_PORT", "5050"))
+# Dashboard server
+DASHBOARD_HOST = os.environ.get("BSI_DASHBOARD_HOST", os.environ.get("HOST", "0.0.0.0"))
+DASHBOARD_PORT = int(os.environ.get("BSI_DASHBOARD_PORT", os.environ.get("PORT", "5050")))
+
 
 # Mobile dev adapter.
 MOBILE_AUTO_ADVANCE_MIN_UPDATES = 2
