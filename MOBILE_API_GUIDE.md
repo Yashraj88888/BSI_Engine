@@ -395,3 +395,232 @@ curl -X POST https://bsi-engine.onrender.com/api/mobile/round/advance \
 ```
 
 **Check the result:** Open `https://bsi-engine.onrender.com/` in your browser. The round will now say **Round 2**, and the fleet analytics will reflect your update!
+
+---
+
+## 7. Android SMS Ingestion & Indian Bank Regex Patterns (Dart)
+
+Bank alerts across India (HDFC, SBI, ICICI, Axis, Kotak, Paytm, PhonePe) follow semi-structured templates. Use these verified Dart regex patterns to parse incoming SMS:
+
+```dart
+class SmsTransactionParser {
+  // 1. Amount: Matches "Rs 450", "INR 1,250.00", "Rs.355.70"
+  static final RegExp amountRegex = RegExp(
+    r"(?:rs\.?|inr)\s*([0-9][0-9,]*\.?[0-9]{0,2})",
+    caseSensitive: false,
+  );
+
+  // 2. Transaction Type: Credit vs Debit
+  static final RegExp creditRegex = RegExp(
+    r"\b(credit|received|credited|refund)\b",
+    caseSensitive: false,
+  );
+
+  // 3. Payment Channel
+  static final RegExp channelRegex = RegExp(
+    r"\b(UPI|CARD|NETBANKING|WALLET|CASH|IMPS|DEBIT CARD|CREDIT CARD)\b",
+    caseSensitive: false,
+  );
+
+  // 4. Merchant / Vendor: captures entity after "to", "at", "for", "paid to", "VPA"
+  static final RegExp vendorRegex = RegExp(
+    r"(?:to|from|for|at|paid to|vpa)\s+([A-Za-z0-9][A-Za-z0-9 &'.\-]{1,30}?)(?:\s+(?:on|via|\(|txn|[0-9]{2}[-/]|ref|\.))",
+    caseSensitive: false,
+  );
+
+  static ParsedSms? parse(String smsBody, DateTime receivedTime) {
+    final amountMatch = amountRegex.firstMatch(smsBody);
+    if (amountMatch == null) return null; // Not a financial SMS
+
+    final rawAmountStr = amountMatch.group(1)!.replaceAll(',', '');
+    final double amount = double.tryParse(rawAmountStr) ?? 0.0;
+    if (amount <= 0) return null;
+
+    final bool isCredit = creditRegex.hasMatch(smsBody);
+    
+    // Determine channel
+    String channel = "UPI";
+    final channelMatch = channelRegex.firstMatch(smsBody);
+    if (channelMatch != null) {
+      String matched = channelMatch.group(1)!.toUpperCase();
+      if (matched.contains("CARD")) channel = "CARD";
+      else if (matched.contains("IMPS") || matched.contains("NETBANKING")) channel = "NETBANKING";
+      else if (matched.contains("WALLET")) channel = "WALLET";
+      else channel = "UPI";
+    }
+
+    // Determine vendor
+    String vendor = "General Merchant";
+    final vendorMatch = vendorRegex.firstMatch(smsBody);
+    if (vendorMatch != null) {
+      vendor = vendorMatch.group(1)!.trim();
+      vendor = vendor.replaceAll(RegExp(r"\s+(A/c|Ref|UPI|Txn).*$", caseSensitive: false), "").trim();
+    }
+
+    return ParsedSms(
+      amount: amount,
+      vendor: vendor.isEmpty ? "Unknown Merchant" : vendor,
+      channel: channel,
+      isCredit: isCredit,
+      timestamp: receivedTime,
+      rawSms: smsBody,
+    );
+  }
+}
+
+class ParsedSms {
+  final double amount;
+  final String vendor;
+  final String channel;
+  final bool isCredit;
+  final DateTime timestamp;
+  final String rawSms;
+
+  ParsedSms({
+    required this.amount,
+    required this.vendor,
+    required this.channel,
+    required this.isCredit,
+    required this.timestamp,
+    required this.rawSms,
+  });
+}
+```
+
+---
+
+## 8. Data Requirements & The "Missing Field" (Category Label)
+
+### What SMS Provides:
+* ✅ Amount
+* ✅ Merchant / Entity Name
+* ✅ Channel (`UPI`, `CARD`, `NETBANKING`, etc.)
+* ✅ Date & Timestamp
+* ✅ Debit vs. Credit Flag
+
+### What SMS Does NOT Provide:
+* ❌ **Ground-Truth Category Label** (`Food`, `Groceries`, `Rent`, `Utilities`, etc.).
+  - A bank SMS says *"Debited Rs 450 to Swiggy"*, but the bank never specifies the category `"Food"`.
+
+### How to Handle This in the Mobile App:
+1. **For Inference (Real-Time Prediction):**
+   - The on-device Softmax classifier uses the 143-D feature contract and automatically **predicts** the category (e.g. Swiggy $\to$ `Food` with 98% confidence).
+2. **For Training (Supervised Mini-Batch SGD):**
+   - To compute gradients on the phone, the training loop requires ground-truth target indices $y \in \{0, \dots, 10\}$.
+   - **Method A (User Confirmation in UI):** The app shows the parsed SMS with the predicted category badge. The user taps "Confirm" (or chooses another category from a dropdown if incorrect). Once confirmed, it is marked as a verified labeled training sample!
+   - **Method B (Pre-Loaded Demo Seed Data):** During a college viva evaluation, you cannot wait for 50 real bank SMS alerts to arrive on stage. The app should have a **"Load Demo Seed Data"** button that seeds 25–50 realistic pre-labeled transactions into the local SQLite database.
+
+### Ready-to-Use Demo Seed Data (Bundle inside app `assets/seed_expenses.json`):
+```json
+[
+  {"vendor": "Swiggy", "amount": 349.00, "channel": "UPI", "category": "Food", "is_credit": false},
+  {"vendor": "Zomato", "amount": 520.00, "channel": "UPI", "category": "Food", "is_credit": false},
+  {"vendor": "Zepto", "amount": 680.00, "channel": "UPI", "category": "Groceries", "is_credit": false},
+  {"vendor": "D-Mart", "amount": 2450.00, "channel": "CARD", "category": "Groceries", "is_credit": false},
+  {"vendor": "Uber India", "amount": 280.00, "channel": "UPI", "category": "Transport", "is_credit": false},
+  {"vendor": "BESCOM Electricity", "amount": 1850.00, "channel": "NETBANKING", "category": "Utilities", "is_credit": false},
+  {"vendor": "House Rent", "amount": 18000.00, "channel": "NETBANKING", "category": "Rent", "is_credit": false},
+  {"vendor": "Apollo Pharmacy", "amount": 890.00, "channel": "CARD", "category": "Health", "is_credit": false},
+  {"vendor": "Netflix India", "amount": 649.00, "channel": "CARD", "category": "Entertainment", "is_credit": false},
+  {"vendor": "Salary Payroll", "amount": 65000.00, "channel": "NETBANKING", "category": "Income", "is_credit": true}
+]
+```
+
+---
+
+## 9. Mobile UI Elements & Screen Wireframes for a Winning Viva Demo
+
+To make the demonstration comprehensive and understandable to examiners, the mobile app should visually present each step of the pipeline across 4 clean tabs or cards:
+
+### Screen 1: Real-Time Ingestion & On-Device Softmax Inference
+```text
+┌────────────────────────────────────────────────────────┐
+│  BSI Edge Wallet                 ● Model v1 (Sync)     │
+├────────────────────────────────────────────────────────┤
+│ [ Button: Simulate Incoming SMS ] [ Button: Scan SMS ] │
+│                                                        │
+│ LATEST PARSED SMS:                                     │
+│ ┌────────────────────────────────────────────────────┐ │
+│ │ "Rs 450 debited via UPI to Swiggy on 11-Oct-26"    │ │
+│ │ Amount: ₹450.00   | Channel: UPI   | Debit         │ │
+│ │ Merchant: SWIGGY  | Time: 14:32    | Status: Local │ │
+│ └────────────────────────────────────────────────────┘ │
+│                                                        │
+│ ON-DEVICE INFERENCE ENGINE:                            │
+│ ┌────────────────────────────────────────────────────┐ │
+│ │ Predicted: FOOD & DINING  (Confidence: 98.4%)      │ │
+│ │ Latency: 8 microseconds (0.008 ms) Pure Dart       │ │
+│ │ [ Confirm Category ]  [ Dropdown: Change Category ]│ │
+│ └────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────┘
+```
+
+### Screen 2: Anomaly Detection & Budget Forecasting
+```text
+┌────────────────────────────────────────────────────────┐
+│  Edge Analytics & Safeguards                           │
+├────────────────────────────────────────────────────────┤
+│ ANOMALY DETECTION ENGINE (MAD Z-SCORE):                │
+│ ┌────────────────────────────────────────────────────┐ │
+│ │ ⚠ HIGH-SPEND ANOMALY FLAGGED!                     │ │
+│ │ Merchant: BESCOM Electricity Bill                  │ │
+│ │ Amount: ₹8,420 (Normal Median: ₹1,850)             │ │
+│ │ MAD Z-Score: 3.42 > 3.0 threshold (AUC = 0.9901)   │ │
+│ └────────────────────────────────────────────────────┘ │
+│                                                        │
+│ 30-DAY DECOMPOSED HOLT FORECAST:                       │
+│ ┌────────────────────────────────────────────────────┐ │
+│ │ Monthly Commitments : ₹22,000 (Rent + Bills)       │ │
+│ │ Daily Discretionary : ₹1,120 / day                 │ │
+│ │ 30-Day Total Est.   : ₹55,600 (MAPE: 13.2%)        │ │
+│ └────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────┘
+```
+
+### Screen 3: On-Device Federated Training (The Core Viva Screen)
+```text
+┌────────────────────────────────────────────────────────┐
+│  Federated Local Trainer                               │
+├────────────────────────────────────────────────────────┤
+│ Local Dataset: 48 Verified Transactions                │
+│ Base Model: Round 1 Weights (1,584 parameters)         │
+│                                                        │
+│ [ BUTTON: START ON-DEVICE TRAINING ]                   │
+│                                                        │
+│ TRAINING PROGRESS:                                     │
+│ [████████████████████████████████████] 12 / 12 Epochs  │
+│ Local Cross-Entropy Loss : 0.421 -> 0.084              │
+│ Local Validation Accuracy: 93.75%                      │
+│                                                        │
+│ PRIVACY FIREWALL ENFORCEMENT:                          │
+│  [✓] L2 Sensitivity Norm Clipped (||Δw|| <= 2.0)       │
+│  [✓] Gaussian DP Noise Added (sigma = 1.2)             │
+│  [✓] Zero-Sum Mask Applied (SecAgg+)                   │
+│  [✓] Transmitted Package: Exactly 1,584 Floats         │
+└────────────────────────────────────────────────────────┘
+```
+
+### Screen 4: Cloud Sync & Render Dashboard Trigger
+```text
+┌────────────────────────────────────────────────────────┐
+│  Cloud Synchronization (Render)                        │
+├────────────────────────────────────────────────────────┤
+│ Cloud URL: https://bsi-engine.onrender.com             │
+│ Server Status: Online (HTTP 200)                       │
+│                                                        │
+│ 1. [ BUTTON: UPLOAD PARAMETER DELTA ]                  │
+│    Status: Delta accepted by server (Pending: 1)       │
+│                                                        │
+│ 2. [ BUTTON: UPLOAD PRIVACY-SAFE SUMMARY ]             │
+│    Status: Spend histograms synced (Zero PII)          │
+│                                                        │
+│ 3. [ BUTTON: TRIGGER ROUND ADVANCE (FEDAVG) ]          │
+│    Result: Round 1 -> Round 2 Advanced!                │
+│    Global Fleet Accuracy updated to 91.72%             │
+│                                                        │
+│ ┌────────────────────────────────────────────────────┐ │
+│ │  >>> VIEW LIVE WEB DASHBOARD ON RENDER <<<         │ │
+│ │  (Opens https://bsi-engine.onrender.com)           │ │
+│ └────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────┘
+```
