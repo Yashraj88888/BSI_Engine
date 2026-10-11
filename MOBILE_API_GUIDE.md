@@ -4,15 +4,32 @@ This guide is for the mobile app developer building the Android / Flutter client
 
 ---
 
-## 1. Cloud Base URL
+## 1. Server URLs & Port Connection Guide
 
-Replace `<YOUR-RENDER-URL>` with your live Render URL (e.g., `https://bsi-engine.onrender.com`):
+Depending on whether you are connecting your mobile app to the **Live Render Cloud** or a **Local Development Server**, use the corresponding Base URL and Port:
 
+### Option A: Live Cloud Server on Render (RECOMMENDED)
+No port number needed in the URL (uses standard HTTPS port 443 with Cloudflare SSL):
 ```text
-BASE_URL = "https://<YOUR-RENDER-URL>"
+BASE_URL = "https://bsi-engine.onrender.com"
 ```
+* **Port:** `443` (Default HTTPS — do **not** add `:443` to the URL).
+* **Works on:** Any physical Android/iOS phone over 4G/5G, college Wi-Fi, or emulator. Zero configuration required.
 
-> **Security Note:** All traffic must use `https://`. Plain `http://` will fail on modern Android due to cleartext traffic policy.
+---
+
+### Option B: Localhost Development Server (Port 5050)
+If you run the Python backend locally on your laptop (`py -m dashboard.app`):
+* **Default Local Port:** `5050`
+
+| Environment | Base URL to use in Mobile Code | Notes / Commands |
+| :--- | :--- | :--- |
+| **Android Emulator** | `http://10.0.2.2:5050` | `10.0.2.2` is Android emulator's alias for your laptop's `127.0.0.1`. |
+| **iOS Simulator** | `http://127.0.0.1:5050` | iOS simulator shares localhost with your Mac. |
+| **Physical Phone (USB Cable)** | `http://127.0.0.1:5050` | Run in terminal: `adb reverse tcp:5050 tcp:5050` to route phone port 5050 to your laptop. |
+| **Physical Phone (Same Wi-Fi)** | `http://<YOUR_LAPTOP_IP>:5050` | e.g. `http://192.168.1.15:5050`. Laptop and phone must be on the same Wi-Fi. |
+
+> **Android Cleartext Note for Local Testing:** If testing on `http://` locally (instead of Render's `https://`), ensure `android:usesCleartextTraffic="true"` is set inside your `AndroidManifest.xml`. On Render's `https://bsi-engine.onrender.com`, this is not needed!
 
 ---
 
