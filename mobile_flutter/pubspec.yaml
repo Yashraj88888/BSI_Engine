@@ -45,7 +45,6 @@ dependencies:
 
   # New: SQLCipher encrypted database (§3.2)
   sqflite: ^2.3.2
-  sqlcipher_flutter_libs: ^0.5.4
   path: ^1.9.0
 
   # New: Charts & formatting (§2.3)
@@ -92,7 +91,6 @@ flutter:
   # list giving the asset and other descriptors for the font. For
   # example:
   # fonts:
-  #   - family: Schyler
   #     fonts:
   #       - asset: fonts/Schyler-Regular.ttf
   #       - asset: fonts/Schyler-Italic.ttf

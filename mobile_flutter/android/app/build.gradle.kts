@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.bsi.bsi_mobile"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 35
     ndkVersion = "27.0.12077973"
 
     compileOptions {
@@ -28,6 +28,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    packaging {
+        jniLibs {
+            pickFirsts += "**/libsqlcipher.so"
+        }
     }
 
     buildTypes {
