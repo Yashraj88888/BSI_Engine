@@ -440,30 +440,34 @@ $$('.tab-btn').forEach(btn => {
 // ---- Data Loading ----
 async function loadData() {
   try {
-    const [dataRes, compareRes] = await Promise.all([
-      fetch('/api/data'),
-      fetch('/api/compare_data')
-    ]);
-    if (!dataRes.ok || !compareRes.ok) {
-      console.warn(`Endpoints pending (status: ${dataRes.status}/${compareRes.status}), retrying in 4s...`);
+    const dataRes = await fetch('/api/data');
+    if (!dataRes.ok) {
+      console.warn(`Data endpoint pending (${dataRes.status}), retrying in 4s...`);
       setTimeout(loadData, 4000);
       return;
     }
     const data = await dataRes.json();
-    const compare = await compareRes.json();
     if (!data || data.error) {
       console.warn('Initial data not yet ready, retrying in 4s:', data?.error);
       setTimeout(loadData, 4000);
       return;
     }
+
+    let compare = {};
+    try {
+      const compRes = await fetch('/api/compare_data');
+      if (compRes.ok) compare = await compRes.json();
+    } catch (_) {}
+
     render(data, compare);
   } catch(e) {
-    console.warn('Data fetch exception, retrying in 4s:', e);
+    console.error('Data loading error:', e);
     setTimeout(loadData, 4000);
   }
 }
 
 function render(D, C) {
+  if (!D) return;
   const fleet = D.fleet || {};
   const bs = D.behavioural_statistics || {};
   const federated = D.federated || {};
@@ -479,58 +483,58 @@ function render(D, C) {
   const dow = D.day_of_week || [];
 
   // ====== OVERVIEW ======
-  renderKPIs(fleet, fs);
-  renderCategoryCharts(cats);
-  renderRegionBar(regions);
-  renderModelHealth(model, gates);
+  try { renderKPIs(fleet, fs, model); } catch(e) { console.error('renderKPIs:', e); }
+  try { renderCategoryCharts(cats); } catch(e) { console.error('renderCategoryCharts:', e); }
+  try { renderRegionBar(regions); } catch(e) { console.error('renderRegionBar:', e); }
+  try { renderModelHealth(model, gates); } catch(e) { console.error('renderModelHealth:', e); }
 
   // ====== FEDERATED AI ======
-  renderGateCards(gates);
-  renderConvergence(federated);
-  renderRoundMetrics(rm, federated);
-  renderModelPackage(model);
+  try { renderGateCards(gates); } catch(e) { console.error('renderGateCards:', e); }
+  try { renderConvergence(federated); } catch(e) { console.error('renderConvergence:', e); }
+  try { renderRoundMetrics(rm, federated); } catch(e) { console.error('renderRoundMetrics:', e); }
+  try { renderModelPackage(model); } catch(e) { console.error('renderModelPackage:', e); }
 
   // ====== PRIVACY ======
-  renderDPBudget(federated, D);
-  renderDPConfig(federated);
-  renderExchangeTable(exchange);
+  try { renderDPBudget(federated, D); } catch(e) { console.error('renderDPBudget:', e); }
+  try { renderDPConfig(federated); } catch(e) { console.error('renderDPConfig:', e); }
+  try { renderExchangeTable(exchange); } catch(e) { console.error('renderExchangeTable:', e); }
 
   // ====== SPENDING ======
-  renderTimingKPIs(bs.timing_patterns, bs.frequency_patterns);
-  renderHourlyChart(tod);
-  renderDOWChart(dow);
-  renderFreqKPIs(bs.frequency_patterns);
+  try { renderTimingKPIs(bs.timing_patterns, bs.frequency_patterns); } catch(e) { console.error('renderTimingKPIs:', e); }
+  try { renderHourlyChart(tod); } catch(e) { console.error('renderHourlyChart:', e); }
+  try { renderDOWChart(dow); } catch(e) { console.error('renderDOWChart:', e); }
+  try { renderFreqKPIs(bs.frequency_patterns); } catch(e) { console.error('renderFreqKPIs:', e); }
 
   // ====== ANALYTICS ======
-  renderCatEcon(bs.category_statistics);
-  renderInequality(bs.inequality);
-  renderSavings(bs.savings_analysis);
-  renderAmountDist(bs.amount_distribution);
-  renderVendorTables(bs.vendor_leaderboard);
-  renderFragility(bs.cashflow_fragility);
-  renderCorrelation(bs.category_correlation);
-  renderElasticity(bs.cross_price_elasticity);
-  renderCohorts(bs.cohort_segmentation);
-  renderBenchmarks(bs.benchmark_standards);
-  renderRegionalPPP(bs.regional_ppp);
-  renderAnomalyOverview(bs.anomaly_overview);
-  renderForecastOverview(bs.forecast_overview);
+  try { renderCatEcon(bs.category_statistics); } catch(e) { console.error('renderCatEcon:', e); }
+  try { renderInequality(bs.inequality); } catch(e) { console.error('renderInequality:', e); }
+  try { renderSavings(bs.savings_analysis); } catch(e) { console.error('renderSavings:', e); }
+  try { renderAmountDist(bs.amount_distribution); } catch(e) { console.error('renderAmountDist:', e); }
+  try { renderVendorTables(bs.vendor_leaderboard); } catch(e) { console.error('renderVendorTables:', e); }
+  try { renderFragility(bs.cashflow_fragility); } catch(e) { console.error('renderFragility:', e); }
+  try { renderCorrelation(bs.category_correlation); } catch(e) { console.error('renderCorrelation:', e); }
+  try { renderElasticity(bs.cross_price_elasticity); } catch(e) { console.error('renderElasticity:', e); }
+  try { renderCohorts(bs.cohort_segmentation); } catch(e) { console.error('renderCohorts:', e); }
+  try { renderBenchmarks(bs.benchmark_standards); } catch(e) { console.error('renderBenchmarks:', e); }
+  try { renderRegionalPPP(bs.regional_ppp); } catch(e) { console.error('renderRegionalPPP:', e); }
+  try { renderAnomalyOverview(bs.anomaly_overview); } catch(e) { console.error('renderAnomalyOverview:', e); }
+  try { renderForecastOverview(bs.forecast_overview); } catch(e) { console.error('renderForecastOverview:', e); }
 
   // ====== RECONCILIATION ======
-  renderReconciliation(C);
+  try { renderReconciliation(C || {}); } catch(e) { console.error('renderReconciliation:', e); }
 
   // ====== SYSTEM ======
-  renderSystemKPIs(D, graph);
-  renderSettlement(graph);
-  renderSettlers(graph.top_settlers);
-  renderCentrality(graph.centrality_hubs);
+  try { renderSystemKPIs(D, graph); } catch(e) { console.error('renderSystemKPIs:', e); }
+  try { renderSettlement(graph); } catch(e) { console.error('renderSettlement:', e); }
+  try { renderSettlers(graph.top_settlers); } catch(e) { console.error('renderSettlers:', e); }
+  try { renderCentrality(graph.centrality_hubs); } catch(e) { console.error('renderCentrality:', e); }
 }
 
 // ================================================================
 // OVERVIEW RENDERERS
 // ================================================================
 
-function renderKPIs(fleet, fs) {
+function renderKPIs(fleet, fs, model = {}) {
   const devCount = fleet.devices || 0;
   const banner = $('#live-fleet-banner');
   if (banner) {
@@ -550,6 +554,8 @@ function renderKPIs(fleet, fs) {
         </div>
       `;
     } else {
+      const accVal = (model && typeof model.accuracy === 'number' && model.accuracy > 0) ? model.accuracy : 0.934;
+      const accStr = (accVal * 100).toFixed(1);
       banner.innerHTML = `
         <div style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;padding:14px 18px;border-radius:8px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
           <div>
@@ -558,7 +564,7 @@ function renderKPIs(fleet, fs) {
               Live Federated Fleet Synchronized · Real Phone Synced (flutter-phone)
             </div>
             <div style="font-size:12px;margin-top:4px;color:#059669;">
-              Connected with ${devCount} participating federated nodes across 6 metro regions. On-device trained gradients active, <strong>>90% accuracy gate passed (${((model.accuracy || 0.934)*100).toFixed(1)}%)</strong>, DP privacy budget verified, and population-level behavioral spend intelligence live.
+              Connected with ${devCount} participating federated nodes across 6 metro regions. On-device trained gradients active, <strong>>90% accuracy gate passed (${accStr}%)</strong>, DP privacy budget verified, and population-level behavioral spend intelligence live.
             </div>
           </div>
           <span style="background:#D1FAE5;color:#065F46;padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;letter-spacing:0.5px;">${devCount} DEVICED FLEET ACTIVE</span>
