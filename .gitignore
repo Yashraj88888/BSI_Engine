@@ -50,9 +50,9 @@ refactor_others.py
 html_output.html
 new_html.html
 
-
-
-
+# Build outputs
+*.apk
+*.aab
 # Simulated / runtime state (live mode builds these from real phones)
 artifacts/cloud.db
 artifacts/comparison.json

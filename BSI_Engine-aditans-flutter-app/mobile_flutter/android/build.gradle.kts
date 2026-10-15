@@ -5,7 +5,7 @@ allprojects {
     }
 }
 
-val newBuildDir: Directory = layout.projectDirectory.dir("C:/bsi_flutter_build")
+val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../../build").get()
 rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
