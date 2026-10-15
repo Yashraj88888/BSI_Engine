@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: bsi-dashboard
+    runtime: python
+    plan: starter            # persistent disks require a paid plan
+    buildCommand: pip install -r requirements.txt
+    # ONE worker: mobile state lives in JSON files guarded by an in-process lock.
+    startCommand: gunicorn dashboard.app:app --workers 1 --threads 8 --timeout 120 --bind 0.0.0.0:$PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: BSI_ARTIFACT_DIR
+        value: /var/data/artifacts
+    disk:
+      name: bsi-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -14,7 +14,9 @@ import os
 # --------------------------------------------------------------------------- #
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(ROOT_DIR, "data")
-ARTIFACT_DIR = os.path.join(ROOT_DIR, "artifacts")
+_REPO_ARTIFACT_DIR = os.path.join(ROOT_DIR, "artifacts")
+# On Render, set BSI_ARTIFACT_DIR=/var/data/artifacts (persistent disk mount).
+ARTIFACT_DIR = os.environ.get("BSI_ARTIFACT_DIR", _REPO_ARTIFACT_DIR)
 CLOUD_DB_PATH = os.path.join(ARTIFACT_DIR, "cloud.db")
 COMPARISON_DATA_PATH = os.path.join(ARTIFACT_DIR, "comparison.json")
 DASHBOARD_DATA_PATH = os.path.join(ARTIFACT_DIR, "dashboard.json")
@@ -22,6 +24,15 @@ MOBILE_STATE_PATH = os.path.join(ARTIFACT_DIR, "mobile_state.json")
 MOBILE_SUMMARIES_PATH = os.path.join(ARTIFACT_DIR, "mobile_summaries.json")
 
 os.makedirs(ARTIFACT_DIR, exist_ok=True)
+
+# First boot on an empty persistent disk: seed with the repo's artifacts.
+if ARTIFACT_DIR != _REPO_ARTIFACT_DIR and os.path.isdir(_REPO_ARTIFACT_DIR):
+    import shutil
+    for _name in os.listdir(_REPO_ARTIFACT_DIR):
+        _src = os.path.join(_REPO_ARTIFACT_DIR, _name)
+        _dst = os.path.join(ARTIFACT_DIR, _name)
+        if os.path.isfile(_src) and not os.path.exists(_dst):
+            shutil.copy2(_src, _dst)
 
 # --------------------------------------------------------------------------- #
 # Domain taxonomy

@@ -1261,6 +1261,21 @@ if (document.readyState === 'loading') {
 } else {
   loadData();
 }
+
+// ---- Live sync: reload when a phone uploads a summary/update or a round advances ----
+(function liveSync() {
+  let last = null;
+  async function poll() {
+    try {
+      const s = await (await fetch('/api/mobile/status')).json();
+      const sig = [s.updated_at, s.summaries_updated_at, s.round_id, s.known_devices, s.pending_updates].join('|');
+      if (last !== null && sig !== last) { location.reload(); return; }
+      last = sig;
+    } catch (e) { /* cold start / offline: retry next tick */ }
+    setTimeout(poll, 10000);
+  }
+  poll();
+})();
 </script>
 </body>
 </html>

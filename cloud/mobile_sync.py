@@ -11,6 +11,7 @@ from dataclasses import asdict
 from datetime import datetime
 import json
 import os
+import threading
 
 import numpy as np
 
@@ -20,6 +21,11 @@ from edge.device import CloudSummary
 from federated import dp
 from federated.model import SoftmaxClassifier
 from federated.server import RoundReport
+
+
+# Serialises read-modify-write cycles on the JSON state files. Run gunicorn
+# with a single worker (multiple threads) so this lock covers all requests.
+_LOCK = threading.RLock()
 
 
 class MobileSyncError(ValueError):
@@ -55,8 +61,10 @@ def _read_json(path: str, fallback):
 
 
 def _write_json(path: str, payload: dict | list) -> None:
-    with open(path, "w", encoding="utf-8") as fh:
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=2)
+    os.replace(tmp, path)  # atomic: readers never see a half-written file
 
 
 def load_state() -> dict:
@@ -123,6 +131,10 @@ def status_payload() -> dict:
         "dashboard_ready": os.path.exists(config.DASHBOARD_DATA_PATH),
         "comparison_ready": os.path.exists(config.COMPARISON_DATA_PATH),
         "updated_at": state.get("updated_at"),
+        "summaries_updated_at": (
+            os.path.getmtime(config.MOBILE_SUMMARIES_PATH)
+            if os.path.exists(config.MOBILE_SUMMARIES_PATH) else None
+        ),
     }
 
 
@@ -142,6 +154,11 @@ def _validate_confusion_matrix(matrix) -> np.ndarray:
 
 
 def record_update(payload: dict) -> dict:
+    with _LOCK:
+        return _record_update(payload)
+
+
+def _record_update(payload: dict) -> dict:
     _require_fields(payload, [
         "device_id", "round_id", "model_version", "n_examples",
         "params_len", "delta_flat", "clip_norm", "noise_multiplier",
@@ -214,6 +231,11 @@ def record_update(payload: dict) -> dict:
 
 
 def advance_round(min_updates: int | None = None) -> dict:
+    with _LOCK:
+        return _advance_round(min_updates)
+
+
+def _advance_round(min_updates: int | None = None) -> dict:
     state = load_state()
     pending = state.get("pending_updates", [])
     min_updates = min_updates or config.MOBILE_AUTO_ADVANCE_MIN_UPDATES
@@ -332,6 +354,11 @@ def advance_round(min_updates: int | None = None) -> dict:
 
 
 def record_summary(payload: dict) -> dict:
+    with _LOCK:
+        return _record_summary(payload)
+
+
+def _record_summary(payload: dict) -> dict:
     _require_fields(payload, [
         "device_id", "region", "category_totals", "hour_histogram",
         "dow_histogram", "n_transactions", "total_spend", "total_income",
