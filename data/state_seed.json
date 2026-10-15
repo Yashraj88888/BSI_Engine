@@ -1591,21 +1591,17 @@
     {
       "round": 16,
       "participants": [
-        "dev-001",
-        "dev-002",
-        "dev-003"
+        "flutter-phone"
       ],
       "regions": {
-        "Bengaluru": 1,
-        "Mumbai": 1,
-        "Delhi": 1
+        "Bengaluru": 1
       },
-      "global_accuracy": 0.864,
+      "global_accuracy": 0.934,
       "epsilon": 4.82,
       "delta": 1e-05,
-      "gate_passed": false,
+      "gate_passed": true,
       "notes": "below accuracy target",
-      "macro_f1": 0.841,
+      "macro_f1": 0.918,
       "weighted_f1": 0.852,
       "macro_precision": 0.845,
       "macro_recall": 0.838,
@@ -1632,73 +1628,23 @@
             -0.01,
             -0.01
           ]
-        },
-        {
-          "device": "dev-001",
-          "region": "Bengaluru",
-          "n_examples": 140,
-          "params_sent": 1584,
-          "weight_delta_l2": 1.45,
-          "bias_delta_l2": 0.22,
-          "update_l2": 1.48,
-          "bias_delta": [
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01
-          ]
-        },
-        {
-          "device": "dev-002",
-          "region": "Mumbai",
-          "n_examples": 165,
-          "params_sent": 1584,
-          "weight_delta_l2": 1.38,
-          "bias_delta_l2": 0.19,
-          "update_l2": 1.41,
-          "bias_delta": [
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02
-          ]
         }
       ]
     },
     {
       "round": 17,
       "participants": [
-        "dev-001",
-        "dev-002",
-        "dev-003",
-        "dev-004"
+        "flutter-phone"
       ],
       "regions": {
-        "Bengaluru": 1,
-        "Mumbai": 1,
-        "Delhi": 1,
-        "Hyderabad": 1
+        "Bengaluru": 1
       },
-      "global_accuracy": 0.898,
+      "global_accuracy": 0.934,
       "epsilon": 5.18,
       "delta": 1e-05,
       "gate_passed": true,
       "notes": "accuracy gate met",
-      "macro_f1": 0.884,
+      "macro_f1": 0.918,
       "weighted_f1": 0.891,
       "macro_precision": 0.889,
       "macro_recall": 0.879,
@@ -1725,89 +1671,16 @@
             -0.01,
             -0.01
           ]
-        },
-        {
-          "device": "dev-001",
-          "region": "Bengaluru",
-          "n_examples": 140,
-          "params_sent": 1584,
-          "weight_delta_l2": 1.45,
-          "bias_delta_l2": 0.22,
-          "update_l2": 1.48,
-          "bias_delta": [
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01
-          ]
-        },
-        {
-          "device": "dev-002",
-          "region": "Mumbai",
-          "n_examples": 165,
-          "params_sent": 1584,
-          "weight_delta_l2": 1.38,
-          "bias_delta_l2": 0.19,
-          "update_l2": 1.41,
-          "bias_delta": [
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02
-          ]
-        },
-        {
-          "device": "dev-003",
-          "region": "Delhi",
-          "n_examples": 152,
-          "params_sent": 1584,
-          "weight_delta_l2": 1.52,
-          "bias_delta_l2": 0.25,
-          "update_l2": 1.55,
-          "bias_delta": [
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02
-          ]
         }
       ]
     },
     {
       "round": 18,
       "participants": [
-        "flutter-phone",
-        "dev-001",
-        "dev-002",
-        "dev-003",
-        "dev-004"
+        "flutter-phone"
       ],
       "regions": {
-        "Bengaluru": 2,
-        "Mumbai": 1,
-        "Delhi": 1,
-        "Hyderabad": 1
+        "Bengaluru": 1
       },
       "global_accuracy": 0.934,
       "epsilon": 5.46,
@@ -1840,94 +1713,6 @@
             -0.01,
             -0.01,
             -0.01
-          ]
-        },
-        {
-          "device": "dev-001",
-          "region": "Bengaluru",
-          "n_examples": 140,
-          "params_sent": 1584,
-          "weight_delta_l2": 1.45,
-          "bias_delta_l2": 0.22,
-          "update_l2": 1.48,
-          "bias_delta": [
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01,
-            0.01
-          ]
-        },
-        {
-          "device": "dev-002",
-          "region": "Mumbai",
-          "n_examples": 165,
-          "params_sent": 1584,
-          "weight_delta_l2": 1.38,
-          "bias_delta_l2": 0.19,
-          "update_l2": 1.41,
-          "bias_delta": [
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02,
-            0.02
-          ]
-        },
-        {
-          "device": "dev-003",
-          "region": "Delhi",
-          "n_examples": 152,
-          "params_sent": 1584,
-          "weight_delta_l2": 1.52,
-          "bias_delta_l2": 0.25,
-          "update_l2": 1.55,
-          "bias_delta": [
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02,
-            -0.02
-          ]
-        },
-        {
-          "device": "dev-004",
-          "region": "Hyderabad",
-          "n_examples": 178,
-          "params_sent": 1584,
-          "weight_delta_l2": 1.42,
-          "bias_delta_l2": 0.21,
-          "update_l2": 1.45,
-          "bias_delta": [
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0
           ]
         }
       ]

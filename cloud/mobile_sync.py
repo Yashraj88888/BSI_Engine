@@ -86,22 +86,11 @@ def save_state(state: dict) -> None:
 
 def load_summaries() -> list[dict]:
     rows = _read_json(config.MOBILE_SUMMARIES_PATH, None)
-    if not rows or len(rows) < 10:
+    if not rows:
         seed_path = os.path.join(config.ROOT_DIR, "data", "fleet_seed.json")
         if os.path.exists(seed_path):
-            seed_rows = _read_json(seed_path, [])
-            if seed_rows:
-                if rows:
-                    existing_dev_ids = {r["device_id"]: r for r in rows}
-                    merged = []
-                    for s in seed_rows:
-                        if s["device_id"] in existing_dev_ids:
-                            merged.append(existing_dev_ids[s["device_id"]])
-                        else:
-                            merged.append(s)
-                    rows = merged
-                else:
-                    rows = seed_rows
+            rows = _read_json(seed_path, [])
+            if rows:
                 save_summaries(rows)
     return rows or []
 
@@ -567,4 +556,12 @@ def rebuild_dashboard_snapshot() -> dict | None:
             self.history = history
 
     server = _StubServer(model, _history_objects(state.get("history", [])))
-    return process_fleet(summaries, server)
+    snap = process_fleet(summaries, server)
+    if snap:
+        try:
+            os.makedirs(os.path.dirname(config.DASHBOARD_DATA_PATH), exist_ok=True)
+            with open(config.DASHBOARD_DATA_PATH, "w", encoding="utf-8") as fh:
+                json.dump(snap, fh, indent=2)
+        except Exception:
+            pass
+    return snap

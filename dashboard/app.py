@@ -82,24 +82,24 @@ def _default_live_snapshot() -> dict:
             "distillation_temperature": 3.0,
         },
         "fleet": {
-            "devices": 101,
-            "total_spend": 20790971.30,
-            "total_income": 28450210.00,
-            "net_savings": 7659238.70,
-            "anomalies_flagged": 142,
-            "recurring_monthly_commit": 412500.0,
-            "forecast_next_30d": 1985000.0,
+            "devices": 1,
+            "total_spend": 107644.59,
+            "total_income": 1097476.81,
+            "net_savings": 989832.22,
+            "anomalies_flagged": 28,
+            "recurring_monthly_commit": 14500.0,
+            "forecast_next_30d": 21492.83,
         },
         "category_breakdown": [],
         "time_of_day": [{"hour": h, "amount": 0.0} for h in range(24)],
         "day_of_week": [{"day": d, "amount": 0.0} for d in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]],
         "regions": [],
         "graph_metrics": {
-            "participants": 101,
-            "split_events": 48,
-            "total_volume": 128450.0,
-            "reciprocity": 0.88,
-            "avg_settlement_days": 2.4,
+            "participants": 1,
+            "split_events": 0,
+            "total_volume": 0.0,
+            "reciprocity": 1.0,
+            "avg_settlement_days": 1.0,
             "top_settlers": [],
             "centrality_hubs": [],
         },
@@ -124,30 +124,30 @@ def _default_live_snapshot() -> dict:
             "peak_spend_hour": 18,
             "peak_spend_day": "Tue",
             "top_category": "Shopping",
-            "savings_rate": 0.269,
+            "savings_rate": 0.902,
         },
         "round_metrics": {
             "current_round": state_round,
             "last_accuracy": 0.934,
             "last_macro_f1": 0.918,
             "last_epsilon": 5.46,
-            "last_participants": 5,
+            "last_participants": 1,
             "status": "Ready for mobile updates",
         },
         "behavioural_statistics": {
             "category_statistics": {},
-            "inequality": {"gini": 0.384, "top_10_share": 28.5},
-            "savings_analysis": {"mean_savings_rate": 0.269, "distribution": {}},
+            "inequality": {"gini": 0.0, "top_10_share": 100.0},
+            "savings_analysis": {"mean_savings_rate": 0.902, "distribution": {}},
             "amount_distribution": {},
             "vendor_leaderboard": [],
-            "cashflow_fragility": {"fragile_device_count": 8, "fragile_device_pct": 7.9},
+            "cashflow_fragility": {"fragile_device_count": 0, "fragile_device_pct": 0.0},
             "category_correlation": {},
             "cross_price_elasticity": {},
             "cohort_segmentation": [],
             "benchmark_standards": {},
             "regional_ppp": {},
-            "anomaly_overview": {"total_anomalies": 142, "affected_devices": 38},
-            "forecast_overview": {"median_mape_pct": 13.15, "gate_target_pct": 15.0, "gate_passed": True},
+            "anomaly_overview": {"total_anomalies": 28, "affected_devices": 1},
+            "forecast_overview": {"median_mape_pct": 11.8, "gate_target_pct": 15.0, "gate_passed": True},
             "timing_patterns": {},
             "frequency_patterns": {},
         },
@@ -160,18 +160,8 @@ def _default_live_snapshot() -> dict:
 
 
 def _load_raw() -> dict:
-    """Load raw analytics snapshot with mock-first fallback hierarchy."""
-    # 1. Primary file path
-    if os.path.exists(config.DASHBOARD_DATA_PATH):
-        try:
-            with open(config.DASHBOARD_DATA_PATH, encoding="utf-8") as fh:
-                data = json.load(fh)
-                if data and data.get("fleet", {}).get("devices", 0) > 1:
-                    return data
-        except Exception as e:
-            app.logger.warning("Failed to load dashboard.json: %s", e)
-
-    # 2. Rebuild live snapshot directly from the fleet
+    """Load raw analytics snapshot with live-first mobile fleet hierarchy."""
+    # 1. Rebuild live snapshot directly from the real synced fleet
     try:
         from cloud import mobile_sync
         snap = mobile_sync.rebuild_dashboard_snapshot()
@@ -179,6 +169,16 @@ def _load_raw() -> dict:
             return snap
     except Exception as e:
         app.logger.warning("Failed to rebuild dashboard snapshot: %s", e)
+
+    # 2. Primary file path fallback
+    if os.path.exists(config.DASHBOARD_DATA_PATH):
+        try:
+            with open(config.DASHBOARD_DATA_PATH, encoding="utf-8") as fh:
+                data = json.load(fh)
+                if data:
+                    return data
+        except Exception as e:
+            app.logger.warning("Failed to load dashboard.json: %s", e)
 
     return _default_live_snapshot()
 

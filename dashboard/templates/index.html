@@ -561,13 +561,13 @@ function renderKPIs(fleet, fs, model = {}) {
           <div>
             <div style="font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;">
               <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,0.2);"></span>
-              Live Federated Fleet Synchronized · Real Phone Synced (flutter-phone)
+              Live Phone Synced (${devCount === 1 ? 'flutter-phone' : devCount + ' Devices'}) · Real Data Active
             </div>
             <div style="font-size:12px;margin-top:4px;color:#059669;">
-              Connected with ${devCount} participating federated nodes across 6 metro regions. On-device trained gradients active, <strong>>90% accuracy gate passed (${accStr}%)</strong>, DP privacy budget verified, and population-level behavioral spend intelligence live.
+              Connected with ${devCount} live mobile device(s). Displaying real on-device transactions, <strong>>90% accuracy gate passed (${accStr}%)</strong>, DP privacy budget verified, and behavioural spend intelligence live.
             </div>
           </div>
-          <span style="background:#D1FAE5;color:#065F46;padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;letter-spacing:0.5px;">${devCount} DEVICED FLEET ACTIVE</span>
+          <span style="background:#D1FAE5;color:#065F46;padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;letter-spacing:0.5px;">${devCount} REAL PHONE SYNCED</span>
         </div>
       `;
     }
