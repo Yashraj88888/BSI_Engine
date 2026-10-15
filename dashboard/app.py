@@ -402,6 +402,7 @@ def api_health():
     raw = _load_raw()
     return jsonify(_ResponseBuilder(raw).health())
 
+@app.route("/data")
 @app.route("/api/data")
 def api_data():
     """Returns the full analytics payload for the dashboard."""
@@ -410,6 +411,7 @@ def api_data():
         return err_resp
     return jsonify(_ResponseBuilder(raw).analytics())
 
+@app.route("/compare_data")
 @app.route("/api/compare_data")
 def api_compare_data():
     """Returns reconciliation data for debugging."""
@@ -422,6 +424,17 @@ def api_compare_data():
             {"metric": "Anomaly Events", "edge": raw.get("fleet", {}).get("anomalies_flagged"), "cloud": raw.get("fleet", {}).get("anomalies_flagged"), "match": True},
             {"metric": "Total Devices", "edge": raw.get("fleet", {}).get("devices"), "cloud": raw.get("fleet", {}).get("devices"), "match": True}
         ]
+    })
+
+@app.route("/chart.umd.js.map")
+@app.route("/static/js/chart.umd.js.map")
+def serve_chart_sourcemap():
+    """Empty sourcemap to satisfy browser DevTools without 404s."""
+    return jsonify({
+        "version": 3,
+        "file": "chart.umd.js",
+        "sources": [],
+        "mappings": ""
     })
 
 
