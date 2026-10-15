@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BSI — Behavioural Spend Insights</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#141a2e; --panel2:#1b2340; --line:#26304f;
+    --txt:#e8ecf5; --muted:#8a95b5; --accent:#5b8cff; --good:#3ddc97;
+    --warn:#ffb454; --bad:#ff6b81; --violet:#b07bff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+  header{padding:22px 30px;border-bottom:1px solid var(--line);
+    display:flex;justify-content:space-between;align-items:center;
+    background:linear-gradient(90deg,#101736,#0b1020)}
+  header h1{margin:0;font-size:20px;letter-spacing:.3px}
+  header .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;
+    font-weight:600;margin-left:6px}
+  .badge.ok{background:rgba(61,220,151,.15);color:var(--good)}
+  .badge.no{background:rgba(255,107,129,.15);color:var(--bad)}
+  .badge.warn{background:rgba(255,180,84,.15);color:var(--warn)}
+  .badge.info{background:rgba(91,140,255,.15);color:var(--accent)}
+  main{padding:24px 30px;max-width:1500px;margin:0 auto}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:22px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .kpi .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+  .kpi .value{font-size:24px;font-weight:700;margin-top:8px}
+  .kpi .value small{font-size:13px;color:var(--muted);font-weight:400}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+  .card h3{margin:0 0 14px;font-size:15px;font-weight:600}
+  .card h3 span{color:var(--muted);font-size:12px;font-weight:400;margin-left:8px}
+  .col-4{grid-column:span 4}.col-5{grid-column:span 5}.col-6{grid-column:span 6}
+  .col-7{grid-column:span 7}.col-8{grid-column:span 8}.col-12{grid-column:span 12}
+  @media(max-width:1000px){.grid > div{grid-column:span 12 !important}}
+  canvas{max-height:300px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.5px}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{padding:2px 9px;border-radius:12px;font-size:11px;font-weight:600}
+  .pill.rec{background:rgba(176,123,255,.16);color:var(--violet)}
+  .privrow{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+  .privrow:last-child{border:none}
+  .privrow .k{color:var(--muted)} .privrow .v{font-weight:600}
+  #err{color:var(--bad);padding:40px;text-align:center;font-size:16px}
+  .foot{color:var(--muted);font-size:12px;margin-top:26px;text-align:center}
+  /* Phase 7: skeleton shimmer, per-section error, placeholder */
+  .skeleton{height:120px;border-radius:10px;background:linear-gradient(90deg,var(--panel) 25%,var(--panel2) 50%,var(--panel) 75%);background-size:200% 100%;animation:shimmer 1.2s infinite linear}
+  .skeleton.kpi-skel{height:80px}
+  .skeleton.small{height:80px}
+  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .section-error{display:none;background:rgba(255,107,129,.10);border:1px solid rgba(255,107,129,.30);color:var(--bad);padding:10px 12px;border-radius:8px;font-size:12px;margin-bottom:12px;word-break:break-word}
+  .section-error strong{color:var(--bad)}
+  .placeholder{color:var(--muted);font-size:13px;text-align:center;padding:20px;border:1px dashed var(--line);border-radius:8px;margin-top:8px}
+  .trend-pill{padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;text-transform:uppercase}
+  .trend-pill.improving{background:rgba(61,220,151,.15);color:var(--good)}
+  .trend-pill.stable{background:rgba(91,140,255,.15);color:var(--accent)}
+  .trend-pill.degrading{background:rgba(255,107,129,.15);color:var(--bad)}
+  .budget-pill{padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700}
+  .budget-pill.exhausted{background:rgba(255,107,129,.15);color:var(--bad)}
+  .budget-pill.healthy{background:rgba(61,220,151,.15);color:var(--good)}
+  .budget-pill.warning{background:rgba(255,180,84,.15);color:var(--warn)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>BSI · Behavioural Spend Insights Engine</h1>
+    <div class="sub">Federated learning · privacy-safe aggregated dashboard
+      <span id="secagg" class="badge ok">SecAgg+</span>
+      <span id="dpbadge" class="badge ok">Central DP</span>
+      <span id="modelbadge" class="badge ok" style="display:none"></span>
+    </div>
+  </div>
+  <div class="sub" id="generated">—</div>
+</header>
+
+<main>
+  <div id="err" style="display:none"></div>
+  <!-- KPI section -->
+  <div id="kpis-error" class="section-error"></div>
+  <div id="kpis-analytics-error" class="section-error"></div>
+  <div id="kpis-skeleton" class="skeleton kpi-skel" style="margin-bottom:22px"></div>
+  <div class="kpis" id="kpis" style="display:none"></div>
+
+  <div class="grid" id="content-grid">
+    <!-- Category -->
+    <div class="card col-5" id="card-cat">
+      <h3>Spend by Category <span>fleet aggregate</span></h3>
+      <div id="cat-error" class="section-error"></div>
+      <div id="cat-skeleton" class="skeleton"></div>
+      <div id="cat-body" style="display:none">
+        <canvas id="catChart"></canvas>
+        <div id="cat-placeholder" class="placeholder" style="display:none">No category data</div>
+      </div>
+    </div>
+    <!-- Hour -->
+    <div class="card col-7" id="card-hour">
+      <h3>Spend by Hour of Day <span>time-wise behaviour</span></h3>
+      <div id="hour-error" class="section-error"></div>
+      <div id="hour-skeleton" class="skeleton"></div>
+      <div id="hour-body" style="display:none">
+        <canvas id="hourChart"></canvas>
+        <div id="hour-placeholder" class="placeholder" style="display:none">No time-of-day data</div>
+      </div>
+    </div>
+
+    <!-- Weekday -->
+    <div class="card col-4" id="card-dow">
+      <h3>Spend by Weekday</h3>
+      <div id="dow-error" class="section-error"></div>
+      <div id="dow-skeleton" class="skeleton"></div>
+      <div id="dow-body" style="display:none">
+        <canvas id="dowChart"></canvas>
+        <div id="dow-placeholder" class="placeholder" style="display:none">No weekday data</div>
+      </div>
+    </div>
+    <!-- FL training -->
+    <div class="card col-8" id="card-fl">
+      <h3>Federated Training <span>accuracy vs. privacy budget per round</span></h3>
+      <div id="fl-error" class="section-error"></div>
+      <div id="fl-skeleton" class="skeleton"></div>
+      <div id="fl-body" style="display:none">
+        <canvas id="flChart"></canvas>
+        <div id="fl-placeholder" class="placeholder" style="display:none">No rounds recorded</div>
+      </div>
+    </div>
+
+    <!-- NEW: FL Round Metrics (analytics) col-8 -->
+    <div class="card col-8" id="card-round">
+      <h3>FL Round Metrics <span>training history</span></h3>
+      <div id="round-error" class="section-error"></div>
+      <div id="round-skeleton" class="skeleton"></div>
+      <div id="round-body" style="display:none">
+        <div id="roundSummary" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px"></div>
+        <div id="round-stats" style="margin-top:12px;font-size:13px"></div>
+        <div style="margin-top:14px">
+          <canvas id="regionPartChart"></canvas>
+        </div>
+        <div id="round-placeholder" class="placeholder" style="display:none">No round metrics data</div>
+      </div>
+    </div>
+    <!-- spacer to keep 12-col balance when round card is col-8 (empty col-4) -->
+    <div class="col-4" id="round-spacer" style="display:none"></div>
+
+    <!-- Region table -->
+    <div class="card col-7" id="card-region">
+      <h3>Region-wise Breakdown</h3>
+      <div id="region-error" class="section-error"></div>
+      <div id="region-skeleton" class="skeleton small"></div>
+      <div id="region-body" style="display:none">
+        <table id="regionTable">
+          <thead><tr>
+            <th>Region</th><th class="num">Devices</th><th class="num">Spend</th>
+            <th class="num">Avg / device</th><th>Top category</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card col-5" id="card-regionChart">
+      <h3>Region Spend</h3>
+      <div id="regionChart-error" class="section-error"></div>
+      <div id="regionChart-skeleton" class="skeleton"></div>
+      <div id="regionChart-body" style="display:none">
+        <canvas id="regionChart"></canvas>
+        <div id="regionChart-placeholder" class="placeholder" style="display:none">No region data available</div>
+      </div>
+    </div>
+
+    <!-- Group-split -->
+    <div class="card col-6" id="card-split">
+      <h3>Group-Split Settlement <span>relational graph</span></h3>
+      <div id="split-error" class="section-error"></div>
+      <div id="split-skeleton" class="skeleton small"></div>
+      <div id="split-body" style="display:none">
+        <div id="splitStats"></div>
+        <!-- NEW: group-split groups sub-card -->
+        <div id="groupSplitGroups" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"></div>
+        <table id="settlerTable" style="margin-top:12px">
+          <thead><tr><th>Top settler (device)</th><th class="num">Settled amount</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card col-6" id="card-priv">
+      <h3>Privacy &amp; Model Governance</h3>
+      <div id="priv-error" class="section-error"></div>
+      <div id="priv-skeleton" class="skeleton small"></div>
+      <div id="priv-body" style="display:none">
+        <div id="privBox"></div>
+      </div>
+    </div>
+
+    <div class="card col-12" id="card-fed">
+      <h3>Federated Exchange <span>weights &amp; biases each phone transmitted to the central model (last round)</span></h3>
+      <div id="fed-error" class="section-error"></div>
+      <div id="fed-skeleton" class="skeleton small"></div>
+      <div id="fed-body" style="display:none">
+        <table id="fedTable">
+          <thead><tr>
+            <th>Device</th><th>Region</th><th class="num">Local examples</th>
+            <th class="num">Params sent</th><th class="num">&#x2225;&#x394;W&#x2225; (weights)</th>
+            <th class="num">&#x2225;&#x394;b&#x2225; (biases)</th><th class="num">&#x2225;update&#x2225;</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="sub" style="color:var(--muted);font-size:12px;margin-top:10px">
+          Raw transactions never leave the phone — only these clipped, DP-bounded
+          weight/bias deltas are sent, then combined via SecAgg+ so the server
+          never sees an individual update.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Only aggregated, privacy-safe insights are shown — raw
+    per-user transactions never leave the device.</div>
+</main>
+
+<script>
+const INR = n => 'Rs ' + Math.round(n).toLocaleString('en-IN');
+const C = {accent:'#5b8cff',good:'#3ddc97',warn:'#ffb454',bad:'#ff6b81',violet:'#b07bff',muted:'#8a95b5'};
+const PALETTE = ['#5b8cff','#3ddc97','#ffb454','#ff6b81','#b07bff','#4dd0e1',
+  '#f06292','#9ccc65','#ffd54f','#7986cb','#a1887f'];
+Chart.defaults.color = '#8a95b5';
+Chart.defaults.borderColor = '#26304f';
+Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
+
+function kpi(label, value, sub){
+  return `<div class="kpi"><div class="label">${label}</div>
+    <div class="value">${value}${sub?` <small>${sub}</small>`:''}</div></div>`;
+}
+function formatError(e){
+  const code = e.code || 'UNKNOWN';
+  const hint = e.hint ? ` — ${e.hint}` : '';
+  const msg = e.message || String(e);
+  return `<strong>${code}</strong>: ${msg}${hint}`;
+}
+function showError(id, e){
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.innerHTML = formatError(e);
+  el.style.display='block';
+}
+function hideError(id){
+  const el=document.getElementById(id);
+  if(el) el.style.display='none';
+}
+function hideSkeleton(id){
+  const el=document.getElementById(id);
+  if(el) el.style.display='none';
+}
+function showBody(id){
+  const el=document.getElementById(id);
+  if(el) el.style.display='block';
+}
+function tryRender(errorId, fn){
+  try{ fn(); hideError(errorId); }
+  catch(e){
+    console.error('render error in', errorId, e);
+    showError(errorId, {message:e.message, code:'RENDER_ERROR', hint:'Failed to render this section'});
+  }
+}
+
+let _insights = null;
+let _analytics = null;
+let _chartCat=null, _chartHour=null, _chartDow=null, _chartFL=null, _chartRegion=null, _chartRegionPart=null;
+
+async function parseFetchError(r){
+  let j={};
+  try{ j=await r.json(); }catch(_){}
+  const err=new Error(j.error||r.statusText||('HTTP '+r.status));
+  err.code=j.code||('HTTP_'+r.status);
+  err.hint=j.hint||'';
+  return err;
+}
+
+// ---- KPI rendering (combines insights + analytics) ----
+function renderKPIsCombined(insights, analytics){
+  // analytics may be null (failed) or missing fleet_summary
+  try{
+    const f=insights.fleet;
+    const fed=insights.federated;
+    const dist=insights.model_package || {};
+    const fs=(analytics && analytics.fleet_summary) || null;
+    const kpisEl=document.getElementById('kpis');
+    hideSkeleton('kpis-skeleton');
+    // base KPIs always from insights
+    let html='';
+    html += kpi('Devices', f.devices);
+    html += kpi('Fleet spend', INR(f.total_spend));
+    html += kpi('Fleet income', INR(f.total_income));
+    html += kpi('Net savings', INR(f.net_savings));
+    html += kpi('Anomalies', f.anomalies_flagged, 'flagged');
+    html += kpi('30-day forecast', INR(f.forecast_next_30d));
+    const accVal = (fed.final_accuracy!=null ? (fed.final_accuracy*100).toFixed(1)+'%' : '—');
+    const accSub = fed.accuracy_target!=null ? '≥'+(fed.accuracy_target*100)+'%' : '';
+    html += kpi('Model accuracy', accVal, accSub);
+    const latVal = dist.inference_ms!=null ? dist.inference_ms+' ms' : '—';
+    const latSub = dist.latency_budget_ms!=null ? '≤'+dist.latency_budget_ms : '';
+    html += kpi('Student latency', latVal, latSub);
+    // new fleet_summary KPIs
+    if(fs){
+      const peakHour = fs.peak_spend_hour!=null ? (fs.peak_spend_hour+':00') : '—';
+      html += kpi('Peak hour', peakHour);
+      const peakDay = fs.peak_spend_day || '—';
+      html += kpi('Peak day', peakDay);
+      const savRate = fs.savings_rate!=null ? (fs.savings_rate*100).toFixed(1)+'%' : '—';
+      html += kpi('Savings rate', savRate);
+      hideError('kpis-analytics-error');
+    } else {
+      // analytics not yet loaded or failed — show placeholders
+      html += kpi('Peak hour', '—');
+      html += kpi('Peak day', '—');
+      html += kpi('Savings rate', '—');
+    }
+    kpisEl.innerHTML=html;
+    kpisEl.style.display='grid';
+    hideError('kpis-error');
+  } catch(e){
+    showError('kpis-error', {message:e.message, code:'RENDER_ERROR', hint:'Failed to render KPIs'});
+  }
+}
+
+// ---- individual render functions with empty guards ----
+function renderHeader(d){
+  tryRender('kpis-error', ()=>{
+    const fed=d.federated||{};
+    const dist=d.model_package||{};
+    document.getElementById('generated').textContent = 'Generated ' + (d.generated_at||'');
+    const secEl=document.getElementById('secagg');
+    if(secEl) secEl.className = 'badge ' + (fed.secure_aggregation?'ok':'no');
+    const dpEl=document.getElementById('dpbadge');
+    if(dpEl) dpEl.textContent = (fed.noise_multiplier!=null && fed.noise_multiplier>0) ? ('DP \u03B5=' + fed.cumulative_epsilon) : 'DP noise off';
+    const mb=document.getElementById('modelbadge');
+    if(mb){
+      const ver = (dist.model_version) ? dist.model_version : (d.model_version||'');
+      if(ver){
+        mb.textContent = ver;
+        mb.style.display='inline-block';
+      } else {
+        mb.style.display='none';
+      }
+    }
+  });
+}
+
+function renderCategory(d){
+  tryRender('cat-error', ()=>{
+    hideSkeleton('cat-skeleton');
+    const catArr=d.category_breakdown;
+    const body=document.getElementById('cat-body');
+    const ph=document.getElementById('cat-placeholder');
+    const canvas=document.getElementById('catChart');
+    if(!Array.isArray(catArr) || catArr.length===0){
+      body.style.display='block';
+      canvas.style.display='none';
+      ph.style.display='block';
+      ph.textContent='No category data';
+      return;
+    }
+    body.style.display='block';
+    canvas.style.display='block';
+    ph.style.display='none';
+    if(_chartCat) _chartCat.destroy();
+    _chartCat=new Chart(canvas,{type:'doughnut',
+      data:{labels:catArr.map(x=>x.category),
+        datasets:[{data:catArr.map(x=>x.amount),
+          backgroundColor:PALETTE,borderColor:'#141a2e',borderWidth:2}]},
+      options:{plugins:{legend:{position:'right',labels:{boxWidth:12,padding:8}}}}});
+  });
+}
+function renderHour(d){
+  tryRender('hour-error', ()=>{
+    hideSkeleton('hour-skeleton');
+    const arr=d.time_of_day;
+    const body=document.getElementById('hour-body');
+    const ph=document.getElementById('hour-placeholder');
+    const canvas=document.getElementById('hourChart');
+    if(!Array.isArray(arr) || arr.length===0){
+      body.style.display='block';
+      canvas.style.display='none';
+      ph.style.display='block';
+      return;
+    }
+    // also guard if amounts all missing: still render chart but empty check already done
+    // guard against null entries
+    body.style.display='block';
+    canvas.style.display='block';
+    ph.style.display='none';
+    if(_chartHour) _chartHour.destroy();
+    const labels=arr.map(x=> (x.hour!=null? x.hour+':00' : '—'));
+    const data=arr.map(x=> x.amount||0);
+    _chartHour=new Chart(canvas,{type:'bar',
+      data:{labels:labels,
+        datasets:[{label:'Spend',data:data,
+          backgroundColor:C.accent,borderRadius:4}]},
+      options:{plugins:{legend:{display:false}},
+        scales:{y:{ticks:{callback:v=>INR(v)}}}}});
+  });
+}
+function renderDow(d){
+  tryRender('dow-error', ()=>{
+    hideSkeleton('dow-skeleton');
+    const arr=d.day_of_week;
+    const body=document.getElementById('dow-body');
+    const ph=document.getElementById('dow-placeholder');
+    const canvas=document.getElementById('dowChart');
+    if(!Array.isArray(arr) || arr.length===0){
+      body.style.display='block';
+      canvas.style.display='none';
+      ph.style.display='block';
+      return;
+    }
+    body.style.display='block';
+    canvas.style.display='block';
+    ph.style.display='none';
+    if(_chartDow) _chartDow.destroy();
+    _chartDow=new Chart(canvas,{type:'bar',
+      data:{labels:arr.map(x=>x.day),
+        datasets:[{label:'Spend',data:arr.map(x=>x.amount),
+          backgroundColor:arr.map((x,i)=>i>=5?C.warn:C.violet),borderRadius:4}]},
+      options:{plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>INR(v)}}}}});
+  });
+}
+function renderFL(d){
+  tryRender('fl-error', ()=>{
+    hideSkeleton('fl-skeleton');
+    const fed=d.federated||{};
+    const rounds=fed.rounds;
+    const body=document.getElementById('fl-body');
+    const ph=document.getElementById('fl-placeholder');
+    const canvas=document.getElementById('flChart');
+    if(!Array.isArray(rounds) || rounds.length===0){
+      body.style.display='block';
+      canvas.style.display='none';
+      ph.style.display='block';
+      ph.textContent='No rounds recorded';
+      return;
+    }
+    body.style.display='block';
+    canvas.style.display='block';
+    ph.style.display='none';
+    if(_chartFL) _chartFL.destroy();
+    // participants is integer per API; guard if array
+    const participantsData=rounds.map(r=>{
+      if(typeof r.participants==='number') return r.participants;
+      if(Array.isArray(r.participants)) return r.participants.length;
+      return 0;
+    });
+    _chartFL=new Chart(canvas,{
+      data:{labels:rounds.map(r=>r.round),
+        datasets:[
+          {type:'line',label:'Accuracy',yAxisID:'y',
+            data:rounds.map(r=>r.accuracy),borderColor:C.good,
+            backgroundColor:C.good,tension:.3,pointRadius:2},
+          {type:'line',label:'Privacy \u03B5',yAxisID:'y1',
+            data:rounds.map(r=>r.epsilon),borderColor:C.warn,
+            borderDash:[6,4],tension:.3,pointRadius:2},
+          {type:'bar',label:'Participants',yAxisID:'y2',
+            data:participantsData,
+            backgroundColor:'rgba(91,140,255,.25)'}
+        ]},
+      options:{scales:{
+        y:{position:'left',min:0,max:1,title:{display:true,text:'accuracy'}},
+        y1:{position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'\u03B5'}},
+        y2:{display:false}}}});
+  });
+}
+function renderRegion(d){
+  // table
+  tryRender('region-error', ()=>{
+    hideSkeleton('region-skeleton');
+    const body=document.getElementById('region-body');
+    body.style.display='block';
+    const rt=document.querySelector('#regionTable tbody');
+    const regions=d.regions;
+    if(!Array.isArray(regions) || regions.length===0){
+      rt.innerHTML='<tr><td colspan="5" style="color:var(--muted);text-align:center">No region data available</td></tr>';
+    } else {
+      rt.innerHTML=regions.map(r=>`<tr><td>${r.region}</td>
+        <td class="num">${r.devices}</td><td class="num">${INR(r.spend)}</td>
+        <td class="num">${INR(r.avg_spend_per_device)}</td><td>${r.top_category||'-'}</td></tr>`).join('');
+    }
+  });
+  // chart
+  tryRender('regionChart-error', ()=>{
+    hideSkeleton('regionChart-skeleton');
+    const body=document.getElementById('regionChart-body');
+    const canvas=document.getElementById('regionChart');
+    const ph=document.getElementById('regionChart-placeholder');
+    const regions=d.regions;
+    if(!Array.isArray(regions) || regions.length===0){
+      body.style.display='block';
+      canvas.style.display='none';
+      ph.style.display='block';
+      return;
+    }
+    body.style.display='block';
+    canvas.style.display='block';
+    ph.style.display='none';
+    if(_chartRegion) _chartRegion.destroy();
+    _chartRegion=new Chart(canvas,{type:'bar',
+      data:{labels:regions.map(r=>r.region),
+        datasets:[{label:'Spend',data:regions.map(r=>r.spend),
+          backgroundColor:PALETTE,borderRadius:4}]},
+      options:{indexAxis:'y',plugins:{legend:{display:false}},
+        scales:{x:{ticks:{callback:v=>INR(v)}}}}});
+  });
+}
+function renderGroupSplit(d){
+  tryRender('split-error', ()=>{
+    hideSkeleton('split-skeleton');
+    const body=document.getElementById('split-body');
+    body.style.display='block';
+    const gs=d.graph_metrics||{};
+    document.getElementById('splitStats').innerHTML =
+      `<div class="privrow"><span class="k">Split events</span><span class="v">${gs.split_events!=null?gs.split_events:'—'}</span></div>
+       <div class="privrow"><span class="k">Total volume</span><span class="v">${gs.total_volume!=null?INR(gs.total_volume):'—'}</span></div>
+       <div class="privrow"><span class="k">Reciprocity (settled pairs)</span><span class="v">${gs.reciprocity!=null?(gs.reciprocity*100).toFixed(0)+'%':'—'}</span></div>
+       <div class="privrow"><span class="k">Avg settlement delay</span><span class="v">${gs.avg_settlement_days!=null?gs.avg_settlement_days+' days':'—'}</span></div>
+       <div class="privrow"><span class="k">Unsettled ratio</span><span class="v">${gs.unsettled_ratio!=null?(gs.unsettled_ratio*100).toFixed(0)+'%':'—'}</span></div>`;
+    // new group-split groups sub-card
+    const gsg=gs.group_split||{};
+    const hasGroup = gsg && (gsg.n_groups!=null);
+    const groupsEl=document.getElementById('groupSplitGroups');
+    if(hasGroup){
+      groupsEl.innerHTML =
+        `<div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Groups</div>
+         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:13px">
+           <div><span style="color:var(--muted)">Groups detected:</span> <strong>${gsg.n_groups}</strong></div>
+           <div><span style="color:var(--muted)">Avg size:</span> <strong>${gsg.avg_group_size!=null?Number(gsg.avg_group_size).toFixed(1):'—'}</strong></div>
+           <div><span style="color:var(--muted)">Largest:</span> <strong>${gsg.largest_group_size!=null?gsg.largest_group_size:'—'}</strong></div>
+           <div><span style="color:var(--muted)">Multi-payer ratio:</span> <strong>${gsg.multi_payer_ratio!=null?(gsg.multi_payer_ratio*100).toFixed(0)+'%':'—'}</strong></div>
+           <div><span style="color:var(--muted)">Intra-group reciprocity:</span> <strong>${gsg.intra_group_reciprocity!=null?(gsg.intra_group_reciprocity*100).toFixed(1)+'%':'—'}</strong></div>
+         </div>`;
+    } else {
+      groupsEl.innerHTML = `<div style="color:var(--muted);font-size:13px">No group-split data</div>`;
+    }
+    const settlers = gs.top_settlers||[];
+    const tbody=document.querySelector('#settlerTable tbody');
+    if(settlers.length===0){
+      tbody.innerHTML='<tr><td colspan="2" style="color:var(--muted)">No settlements</td></tr>';
+    } else {
+      tbody.innerHTML=settlers.map(s=>`<tr><td>${s.device}</td>
+        <td class="num">${INR(s.settled_amount)}</td></tr>`).join('');
+    }
+  });
+}
+function renderPrivacy(d){
+  tryRender('priv-error', ()=>{
+    hideSkeleton('priv-skeleton');
+    const body=document.getElementById('priv-body');
+    body.style.display='block';
+    const fed=d.federated||{};
+    const dist=d.model_package||{};
+    const ok=b=>`<span class="pill ${b?'rec':''}" style="background:${b?'rgba(61,220,151,.16)':'rgba(255,107,129,.16)'};color:${b?C.good:C.bad}">${b?'PASS':'REVIEW'}</span>`;
+    const meets = dist.meets_latency_budget;
+    document.getElementById('privBox').innerHTML =
+      `<div class="privrow"><span class="k">Cumulative privacy budget (\u03B5, \u03B4)</span>
+         <span class="v">\u03B5=${fed.cumulative_epsilon!=null?fed.cumulative_epsilon:'—'}, \u03B4=${fed.delta!=null?fed.delta:'—'}</span></div>
+       <div class="privrow"><span class="k">Secure aggregation (SecAgg+)</span><span class="v">${ok(!!fed.secure_aggregation)}</span></div>
+       <div class="privrow"><span class="k">DP noise multiplier (\u03C3/C)</span><span class="v">${fed.noise_multiplier!=null?fed.noise_multiplier:'—'}</span></div>
+       <div class="privrow"><span class="k">Accuracy gate (\u2265${fed.accuracy_target!=null?(fed.accuracy_target*100)+'%':'—'})</span><span class="v">${ok(fed.final_accuracy>=fed.accuracy_target)}</span></div>
+       <div class="privrow"><span class="k">Distilled student \u2194 teacher agreement</span><span class="v">${dist.student_teacher_agreement!=null?(dist.student_teacher_agreement*100).toFixed(1)+'%':'—'}</span></div>
+       <div class="privrow"><span class="k">On-device latency gate (\u2264${dist.latency_budget_ms!=null?dist.latency_budget_ms+'ms':'—'})</span><span class="v">${ok(!!meets)}</span></div>`;
+  });
+}
+function renderFedExchange(d){
+  tryRender('fed-error', ()=>{
+    hideSkeleton('fed-skeleton');
+    const body=document.getElementById('fed-body');
+    body.style.display='block';
+    const fx = d.federated_exchange;
+    const ft = document.querySelector('#fedTable tbody');
+    if (fx && Array.isArray(fx.participants) && fx.participants.length){
+      ft.innerHTML = fx.participants.map(p=>`<tr>
+        <td>${p.device}</td><td>${p.region||'-'}</td>
+        <td class="num">${p.local_examples!=null?p.local_examples:'—'}</td>
+        <td class="num">${p.params_sent!=null?p.params_sent:'—'}</td>
+        <td class="num">${p.weight_delta_l2!=null?p.weight_delta_l2:'—'}</td>
+        <td class="num">${p.bias_delta_l2!=null?p.bias_delta_l2:'—'}</td>
+        <td class="num">${p.update_l2!=null?p.update_l2:'—'}</td></tr>`).join('');
+    } else {
+      ft.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">No exchange data</td></tr>';
+    }
+  });
+}
+function renderRoundMetrics(a){
+  tryRender('round-error', ()=>{
+    hideSkeleton('round-skeleton');
+    const body=document.getElementById('round-body');
+    const rm=a.round_metrics;
+    if(!rm || typeof rm!=='object'){
+      body.style.display='block';
+      document.getElementById('roundSummary').innerHTML='';
+      document.getElementById('round-stats').innerHTML='<div class="placeholder">No round metrics data</div>';
+      return;
+    }
+    body.style.display='block';
+    const trend = rm.accuracy_trend||'stable';
+    const trendCls = trend==='improving'?'improving':trend==='degrading'?'degrading':'stable';
+    const budgetExhausted = !!rm.budget_exhausted;
+    const gateRate = rm.gate_pass_rate!=null ? (rm.gate_pass_rate*100).toFixed(1)+'%' : '—';
+    // summary row
+    document.getElementById('roundSummary').innerHTML =
+      `<span>Total rounds: <strong>${rm.total_rounds!=null?rm.total_rounds:'—'}</strong></span>
+       <span>Valid: <strong>${rm.valid_rounds!=null?rm.valid_rounds:'—'}</strong></span>
+       <span>Gate pass rate: <strong>${gateRate}</strong></span>
+       <span class="trend-pill ${trendCls}">${trend}</span>
+       <span class="budget-pill ${budgetExhausted?'exhausted':'healthy'}">${budgetExhausted?'Budget exhausted':'Budget healthy'}</span>`;
+    const best = rm.best_accuracy!=null ? (rm.best_accuracy*100).toFixed(1)+'%' : '—';
+    const worst = rm.worst_accuracy!=null ? (rm.worst_accuracy*100).toFixed(1)+'%' : '—';
+    const finalAcc = rm.final_accuracy!=null ? (rm.final_accuracy*100).toFixed(1)+'%' : '—';
+    const finalEps = rm.final_epsilon!=null ? rm.final_epsilon : '—';
+    document.getElementById('round-stats').innerHTML =
+      `<div style="display:flex;gap:16px;flex-wrap:wrap">
+         <span>Best: <strong>${best}</strong></span>
+         <span>Worst: <strong>${worst}</strong></span>
+         <span>Final: <strong>${finalAcc}</strong></span>
+         <span>Final \u03B5: <strong>${finalEps}</strong></span>
+       </div>`;
+    // region participation bar chart
+    const rp=rm.region_participation||{};
+    const canvas=document.getElementById('regionPartChart');
+    const ph=document.getElementById('round-placeholder');
+    const regions=Object.keys(rp);
+    if(regions.length===0){
+      canvas.style.display='none';
+      ph.style.display='block';
+      ph.textContent='No region participation data';
+      if(_chartRegionPart){ _chartRegionPart.destroy(); _chartRegionPart=null; }
+    } else {
+      canvas.style.display='block';
+      ph.style.display='none';
+      if(_chartRegionPart) _chartRegionPart.destroy();
+      _chartRegionPart=new Chart(canvas,{type:'bar',
+        data:{labels:regions,
+          datasets:[{label:'Device-rounds',data:regions.map(r=>rp[r]),
+            backgroundColor:C.violet,borderRadius:4}]},
+        options:{indexAxis:'y',plugins:{legend:{display:false}},
+          scales:{x:{ticks:{precision:0}}}}});
+    }
+  });
+}
+
+// ---- insights orchestrator ----
+function renderInsights(d){
+  renderHeader(d);
+  // combine KPIs if analytics already available, else base
+  renderKPIsCombined(d, _analytics);
+  renderCategory(d);
+  renderHour(d);
+  renderDow(d);
+  renderFL(d);
+  renderRegion(d);
+  renderGroupSplit(d);
+  renderPrivacy(d);
+  renderFedExchange(d);
+}
+
+// ---- API client layer ----
+async function fetchInsights(){
+  // ensure skeletons visible
+  document.getElementById('kpis-skeleton').style.display='block';
+  const insightSkeletons=['cat','hour','dow','fl','region','regionChart','split','priv','fed'];
+  insightSkeletons.forEach(id=>{
+    const s=document.getElementById(id+'-skeleton');
+    if(s) s.style.display='block';
+    const b=document.getElementById(id+'-body');
+    if(b) b.style.display='none';
+  });
+  try{
+    const r=await fetch('/api/v1/insights');
+    if(!r.ok) throw await parseFetchError(r);
+    const d=await r.json();
+    _insights=d;
+    hideSkeleton('kpis-skeleton');
+    renderInsights(d);
+    // if analytics already loaded, ensure KPIs upgraded
+    if(_analytics) renderKPIsCombined(_insights, _analytics);
+  }catch(e){
+    insightSkeletons.forEach(id=>{
+      const s=document.getElementById(id+'-skeleton');
+      if(s) s.style.display='none';
+    });
+    hideSkeleton('kpis-skeleton');
+    // Per-section error banners
+    const targets=['kpis-error','cat-error','hour-error','dow-error','fl-error','region-error','regionChart-error','split-error','priv-error','fed-error'];
+    targets.forEach(tid=> showError(tid, e));
+    // if insights failed but we still tried to render KPIs, ensure kpis container hidden
+    // keep skeletons hidden
+    console.error('insights fetch failed', e);
+  }
+}
+async function fetchAnalytics(){
+  document.getElementById('round-skeleton').style.display='block';
+  const rb=document.getElementById('round-body');
+  if(rb) rb.style.display='none';
+  try{
+    const r=await fetch('/api/v1/analytics');
+    if(!r.ok) throw await parseFetchError(r);
+    const d=await r.json();
+    _analytics=d;
+    hideSkeleton('round-skeleton');
+    hideError('round-error');
+    hideError('kpis-analytics-error');
+    renderRoundMetrics(d);
+    // upgrade KPI row if insights already loaded
+    if(_insights) renderKPIsCombined(_insights, _analytics);
+    else {
+      // analytics loaded before insights — KPI will be upgraded when insights arrives
+      // still hide skeleton
+      hideSkeleton('kpis-skeleton');
+    }
+  }catch(e){
+    hideSkeleton('round-skeleton');
+    showError('round-error', e);
+    showError('kpis-analytics-error', e);
+    // still render round placeholder with error vs hide body
+    const body=document.getElementById('round-body');
+    // keep body hidden; error banner visible
+    // ensure KPI row shows base KPIs if insights already loaded
+    if(_insights) renderKPIsCombined(_insights, null);
+    console.error('analytics fetch failed', e);
+  }
+}
+
+// Kick off both calls independently — failure in one does not block the other
+fetchInsights();
+fetchAnalytics();
+</script>
+</body>
+</html>

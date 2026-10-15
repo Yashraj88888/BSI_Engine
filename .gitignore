@@ -50,13 +50,7 @@ refactor_others.py
 html_output.html
 new_html.html
 
-# =========================
-# Flutter App
-# =========================
-BSI_Engine-aditans-flutter-app/
-BSI_Engine_-aditans-flutter-app/
-*flutter-app/
-*flutter_app/
+
 
 
 # Simulated / runtime state (live mode builds these from real phones)

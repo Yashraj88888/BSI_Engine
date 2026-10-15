@@ -1,0 +1,446 @@
+# Project Flow — BSI (Behavioural Spend Insights Engine)
+
+**Purpose of this document:** a single source of truth for (1) exactly how the
+system works today, in enough technical detail to demo/present it, (2) what is
+implemented vs. simulated, (3) the concrete engineering work remaining to turn
+this into a real, robust production system (Flutter app + live backend), and
+(4) the concrete research work remaining to turn it into a Q1-journal-worthy
+paper. Read alongside [README.md](README.md) (architecture overview),
+[Pipeline.pdf](Pipeline.pdf) and [Technologies.pdf](Technologies.pdf) (the two
+design docs this codebase implements).
+
+---
+
+## 0. The one-paragraph pitch
+
+A user's expense-tracker app (today: simulated in Python; in production: your
+**React Native** Android app) runs a **small on-device model** that privately
+categorises spend, flags anomalies, detects recurring bills and forecasts next
+month — entirely offline. Periodically, the phone trains that model a little
+further on its own data and sends **only the resulting weight/bias delta**
+(a few KB of numbers, never a transaction) to a **central model**. The central
+side combines every phone's delta under **secure aggregation + differential
+privacy**, updates a global model, runs deep **Palantir-style** population
+analysis (behavioural cohorts, spend graphs, repayment networks), and
+**distils** everything it learned back into a small model that ships to
+phones on their next sync — so every user's insights keep improving from the
+whole fleet's behaviour without any raw data ever leaving a device.
+
+---
+
+## 1. Exact end-to-end working (as implemented today)
+
+This section is written to be read out loud during a demo — every step names
+the exact file/function and the exact numbers currently configured in
+[config.py](config.py).
+
+### 1.1 Data shapes you can quote in a demo
+
+| Quantity | Value | Where |
+| --- | --- | --- |
+| Spend categories (`N_CLASSES`) | 11 (Food, Groceries, Transport, Shopping, Utilities, Entertainment, Health, Rent, Transfer, Income, Misc) | `config.CATEGORIES` |
+| Regions simulated | 6 (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune) | `config.REGIONS` |
+| Payment channels | 5 (UPI, CARD, NETBANKING, WALLET, CASH) | `config.CHANNELS` |
+| Feature vector length per transaction | **143** = 10 dense (log-amount, amount-fraction, sin/cos hour, sin/cos weekday, weekend flag, day-of-month, round-amount flag, credit flag) + 128 hashed-vendor one-hot + 5 channel one-hot | `edge/features.py` (`FEATURE_DIM`) |
+| Model size (what actually gets transmitted) | **1,584 floats** = (143 × 11 weight matrix = 1,573) + (11 biases) ≈ **6.2 KB** as float32 / **12.4 KB** as float64 **per phone, per round** | `federated/model.py` (`SoftmaxClassifier.get_flat/set_flat`) |
+| Simulated fleet size | 100 devices, 140–260 transactions each (non-IID) | `config.N_DEVICES`, `config.TXNS_PER_DEVICE` |
+| Federated rounds | 18 rounds, 20 clients sampled per round, 10 local epochs, local LR 0.6, server LR 2.0 | `config.FL_ROUNDS/CLIENTS_PER_ROUND/LOCAL_EPOCHS/LOCAL_LR/SERVER_LR` |
+| Privacy budget | clip norm 2.0, noise multiplier 1.2, target δ=1e-5 → measured ε ≈ 6.0 after 18 rounds. Noise is drawn **client-side, before transmission**, by default (`DP_MODE="distributed"`) — each client adds a `1/sqrt(n_participants)`-scaled share to its own clipped delta; a legacy `DP_MODE="central"` (noise added once, server-side) is also available | `config.DP_CLIP_NORM/DP_NOISE_MULTIPLIER/DP_DELTA/DP_MODE` |
+| Evaluation gate | accuracy ≥ 88%, forecast MAPE ≤ 15%, anomaly AUC ≥ 0.75, distilled latency ≤ 500ms | `config.GATE_*` |
+
+### 1.2 Walkthrough — one phone, one day
+
+1. **A transaction happens.** In production: a UPI/bank SMS arrives, or the
+   user logs an expense manually in the Flutter app. In this prototype: a
+   JSON record from `examples/phone_a_expenses.json` or a synthetic SMS string
+   from `data/generate.py`.
+2. **On-device parse** — [`edge/parser.py`](edge/parser.py)`.parse_sms()` runs
+   regexes the instant the message/record arrives, extracting `amount`,
+   `vendor`, `channel`, `is_credit`, and a timestamp. Nothing about this step
+   touches the network.
+3. **Encrypted local write** — [`edge/storage.py`](edge/storage.py)'s
+   `EncryptedStore.add()` JSON-serialises the parsed record, encrypts it with
+   Fernet (AES-128-CBC + HMAC — the SQLCipher stand-in), and only the
+   ciphertext blob is written to the on-device SQLite table `txns(id, ts,
+   blob)`. It is decrypted only in memory, on that device, when needed.
+4. **On-device models run immediately (app UI, zero network):**
+   - `edge/anomaly.py`.`detect()` — robust median/MAD Z-score, computed
+     *within the transaction's own category* (threshold `ANOMALY_Z_THRESHOLD
+     = 3.0`), so it flags "₹3,000 at a restaurant" but not "₹3,000 rent".
+   - `edge/recurring.py`.`detect()` — groups debits by vendor, checks the
+     coefficient of variation of the gaps between payments; ≥3 occurrences
+     with CoV ≤ 0.35 and gap ≥ 5 days ⇒ labelled `recurring` (rent,
+     subscriptions), otherwise `frequent`.
+   - `edge/forecast.py`.`forecast_spend()` — builds a dense daily-spend
+     series, fits a damped Holt linear-trend model + weekly seasonal
+     multiplier, forecasts the next 30 days, back-tests the last 7 days for a
+     reportable MAPE.
+   - All four feed `edge/device.py`'s `EdgeDevice.local_insights()`, which is
+     exactly what the Flutter app's home screen would render: category
+     totals, anomaly alerts, recurring-bill list, 30-day forecast total.
+5. **Two — and only two — things are ever prepared for transmission,**
+   both from `EdgeDevice`:
+   - `training_tensors()` → `edge/features.py`.`batch_features()` turns every
+     local transaction into a 143-dim feature row `X` and integer label `y`.
+     This tensor **is used for local training only** and never leaves the
+     phone.
+   - `cloud_summary()` → a `CloudSummary` dataclass: category totals, a
+     24-bin hour histogram, a 7-bin weekday histogram, `n_transactions`,
+     `total_spend`, `total_income`, `anomaly_count`, `recurring_monthly`,
+     `forecast_next_30d`, and any **user-logged group-split events**
+     (`{peer, amount, ts}`) — the only row-level data the cloud ever sees,
+     and only because the user explicitly tagged it as a shared expense.
+
+### 1.3 Walkthrough — one federated round (the "weights + biases" step)
+
+This is `federated/server.py`'s `FLServer.run_round()`, the 11 steps from
+Pipeline.pdf, mapped 1:1 to code:
+
+```mermaid
+sequenceDiagram
+    participant S as Central Model (FLServer)
+    participant D1 as Phone 1
+    participant D2 as Phone 2
+    participant DN as Phone N
+
+    Note over S: Step 1 — _select_clients(): region-balanced sample of 20 devices
+    S->>D1: Step 2 — dispatch current global flat weights (1,584 floats)
+    S->>D2: Step 2 — dispatch current global flat weights
+    S->>DN: Step 2 — dispatch current global flat weights
+
+    Note over D1,DN: Step 3 — FLClient.local_update():\nclone model, SGD for 10 epochs on local (X, y)
+    Note over D1,DN: Step 4 — dp.clip_delta(): L2-clip (new_weights - global_weights) to norm <= 2.0,\nTHEN dp.local_gaussian_noise(): add this client's 1/sqrt(n)-scaled noise share
+
+    D1->>S: Step 5 — upload clipped, already-noised delta (never raw data)
+    D2->>S: Step 5 — upload clipped, already-noised delta
+    DN->>S: Step 5 — upload clipped, already-noised delta
+
+    Note over S: Step 6 — secure_agg.py: pairwise-masked sum (SecAgg+ emulation).\nServer only ever recovers the SUM, never one phone's own delta.
+    Note over S: Step 7 — sum of n independent noise shares = one central draw's variance;\nRDPAccountant.step() logs privacy spend (same math regardless of DP_MODE)
+    Note over S: Step 8 — global_model.set_flat(global + SERVER_LR * mean_delta)  [FedAvg]
+    Note over D1,DN: Step 9 — FLClient.evaluate(): each device scores the NEW global model\non its own held-out split, returns accuracy + a confusion matrix (never features)
+    Note over S: Step 9 — sum every device's confusion matrix -> fleet accuracy / macro-F1 gate >= 0.88
+    Note over S: Step 10 — cloud/distill.py: distil global model -> mobile-sized student
+    S-->>D1: Step 11 — push distilled student on next app sync
+    S-->>D2: Step 11 — push distilled student on next app sync
+    S-->>DN: Step 11 — push distilled student on next app sync
+```
+
+Concretely, for every device that participates in a round, the server records
+(and the dashboard later displays, in the **Federated Exchange** panel):
+
+```json
+{
+  "device": "phone-A",
+  "region": "Chennai",
+  "n_examples": 187,
+  "params_sent": 1584,
+  "weight_delta_l2": 0.4123,
+  "bias_delta_l2": 0.0876,
+  "update_l2": 0.4215
+}
+```
+
+That JSON — norms of a numeric delta, an example count, a region label — is
+*everything* the central model ever receives from a phone during training.
+No vendor name, no amount, no timestamp, no category label ever appears here.
+
+### 1.4 Walkthrough — the cloud's deep, Palantir-style analysis
+
+Once the federated round finishes, `cloud/aggregator.py`'s
+`process_fleet(summaries, fl_server)` fans in every device's `CloudSummary`
+plus the trained global model:
+
+1. **Group-split relational graph** — `cloud/graph.py`.`build_graph()` turns
+   every user-tagged split event into a directed edge `payer -> peer` in a
+   `networkx.MultiDiGraph`; `repayment_features()` computes population-level
+   reciprocity rate, average settlement delay, top settlers, unsettled ratio.
+2. **Knowledge distillation** — `cloud/distill.py`.`distill()` samples a
+   label-free synthetic feature pool, takes the trained global model's
+   *soft*, temperature-scaled probabilities as targets, and trains a fresh,
+   identically-shaped "student" model to mimic them. It reports student/
+   teacher agreement and measured per-transaction latency (target ≤200–500ms;
+   this softmax model measures **<1ms**).
+3. **Behavioural statistics** — `cloud/statistics.py`.`build_behavioural_statistics()`
+   turns every device's aggregate into population-level analysis: category
+   economics (share of wallet, per-device spread, Gini), a vendor leaderboard
+   with HHI concentration, transaction-amount distribution percentiles,
+   timing patterns (peak hour/weekday, weekend share, salary-day effect),
+   frequency & recurring-commitment stats, savings-rate distribution,
+   region-vs-population z-scores, category co-occurrence correlation, and
+   k-means behavioural cohort segmentation.
+4. **Insights aggregation** — `cloud/insights.py`.`build_insights()` merges
+   every device's totals/histograms into fleet-wide category totals,
+   region-wise spend/income/top-category rollups, hour-of-day and day-of-week
+   spend curves, the FL round history (accuracy/macro-F1/ε per round), the
+   Federated Exchange transparency table, the full behavioural-statistics
+   payload, and a consolidated evaluation-gates panel (accuracy, macro-F1,
+   anomaly AUC, forecast MAPE, distilled latency). This is the layer where
+   population-level behavioural patterns become visible — patterns no single
+   device's data could reveal on its own.
+5. **Persistence** — `cloud/db.py`.`CloudDB` snapshots the payload; the same
+   payload is also written straight to `artifacts/dashboard.json`.
+6. **Dashboard** — `dashboard/app.py` (Flask) serves that JSON to a Chart.js
+   frontend at `http://127.0.0.1:5050`: fleet KPIs, category/region/time
+   charts, the federated-training accuracy-vs-ε curve, the group-split
+   network, and a privacy/governance panel on `/`; the full behavioural
+   statistics engine on `/analytics`; and an original-data-vs-dashboard
+   reconciliation + local-only-vs-federated evaluation matrix on `/compare`.
+   It **only ever renders aggregates** — there is no route that can return
+   one user's raw rows (the `/compare` page's illustrative raw-sample panel is
+   explicitly labelled as a single-process simulation artifact).
+
+### 1.5 How to run it and see every step happen live
+
+```powershell
+py -m pip install -r requirements.txt
+
+# 2-phone guided demo — prints every step above with real numbers
+py run_example.py
+
+# full 100-phone fleet — prints round-by-round accuracy/macro-F1/epsilon/gate status
+py simulate.py
+
+# view the resulting aggregated insights
+py -m dashboard.app        # -> http://127.0.0.1:5050 (+ /analytics, /compare)
+```
+
+---
+
+## 2. What is done today (implementation status)
+
+| Layer | Component | Status | Notes |
+| --- | --- | --- | --- |
+| Edge | SMS/JSON parsing | ✅ Done | Regex-based, `edge/parser.py` |
+| Edge | Encrypted local storage | ✅ Done (emulated) | SQLite + Fernet stands in for SQLCipher |
+| Edge | Feature engineering | ✅ Done | Hashing-trick vendor encoding, cyclical time features |
+| Edge | Category model | ✅ Done (simplified) | Linear softmax, not XGBoost/shared-encoder multi-task |
+| Edge | Anomaly detection | ✅ Done | Robust per-category Z-score, + on-device AUC vs. injected ground truth |
+| Edge | Recurring-payment detection | ✅ Done | Rule-based, vendor + cadence |
+| Edge | Forecasting | ✅ Done (simplified) | Damped-Holt + weekly seasonality; daily-series MAPE gate not yet met (see §1.5 note) |
+| Edge | Privacy-safe behavioural aggregates | ✅ Done | Vendor/channel totals, amount-distribution stats, day-of-month histogram, inter-txn gaps, savings rate — all on-device, in `CloudSummary` |
+| Federated | Client-side local training | ✅ Done | Mini-batch SGD, `federated/client.py` |
+| Federated | Gradient/delta clipping | ✅ Done | L2 clip, `dp.clip_delta` |
+| Federated | Secure aggregation | ✅ Done (emulated) | Pairwise PRNG masking, not real SecAgg+ crypto |
+| Federated | Differential privacy | ✅ Done | Gaussian mechanism, drawn **client-side before transmission by default** (`DP_MODE="distributed"`, persistent per-client RNG); legacy central mode also available; from-scratch Rényi-DP accountant |
+| Federated | FedAvg + evaluation gate | ✅ Done | Stratified client selection; **federated evaluation** — per-client confusion matrices summed fleet-wide for accuracy/macro-F1/precision/recall, no centralised validation features |
+| Federated | Local-only-vs-federated benchmark | ✅ Done | `federated.server.local_only_baseline()` — same compute budget, no collaboration, quantifies federation's actual accuracy lift |
+| Cloud | Group-split relational graph | ✅ Done | NetworkX, not Neo4j |
+| Cloud | Knowledge distillation | ✅ Done | Soft-label teacher→student |
+| Cloud | Behavioural statistics engine | ✅ Done | `cloud/statistics.py` — category economics, vendor leaderboard/HHI, amount distribution, timing/frequency patterns, savings analysis, regional z-scores, category correlation, k-means cohorts, Gini inequality |
+| Cloud | Consolidated evaluation gates | ✅ Done | Accuracy, macro-F1, anomaly AUC, forecast MAPE, distilled latency — each against its Pipeline.pdf target, surfaced in `insights.py`/`/analytics` |
+| Cloud | Region/time/category insights | ✅ Done | Full aggregation pipeline |
+| Cloud | Persistence | ✅ Done (lightweight) | Local snapshot DB, not a managed cloud DB |
+| Dashboard | Flask + Chart.js UI | ✅ Done | 3 pages: `/` (fleet KPIs, all breakdowns, Federated Exchange), `/analytics` (behavioural statistics engine), `/compare` (original data vs. dashboard + local-only-vs-federated evaluation matrix) |
+| Orchestration | Synthetic non-IID fleet generator | ✅ Done | `data/generate.py`, now with per-device discretionary-spend personas (affinity multipliers) so cohort clustering finds genuine behavioural variation |
+| Orchestration | 100-device full simulation | ✅ Done | `simulate.py` |
+| Orchestration | 2-phone guided demo (JSON in/out) | ✅ Done | `run_example.py` |
+| Product | Real Flutter/Android app | ❌ Not started | Nothing in this repo runs on a phone yet |
+| Infra | Real network layer between phone and server | ❌ Not started | Everything currently runs in one process |
+| Security | Real cryptographic SecAgg+ | ❌ Not started | Currently deterministic-seed emulation only |
+| Data | Real user data / real bank SMS formats | ❌ Not started | 100% synthetic data today |
+
+**In one sentence: the algorithmic/statistical core of every layer is built
+and demonstrably working end-to-end; what's missing is the real mobile app,
+the real network/security layer, and validation on real data.**
+
+---
+
+## 3. What remains to make this a robust, production system
+
+Grouped by what would actually break first if you tried to ship this today.
+
+### 3.1 The React Native Android app
+- [x] Build the first React Native UI shell: expense input, local insights and
+      training diagnostics in `mobile_app/`.
+- [ ] Complete production UI: onboarding, expense list, category/anomaly/
+      recurring/forecast views, notifications for anomalies.
+- [ ] Android SMS-read permission flow (`READ_SMS`) + Play Store policy
+      justification (SMS access is a restricted permission — needs a
+      declared-use form and a clear in-app rationale), or fall back to manual
+      entry / bank-statement import for compliance-sensitive markets.
+- [ ] Re-implement `parser.py`'s regex rules in Dart (or call a small native
+      plugin) — same amount/vendor/channel extraction logic, adapted to real
+      bank SMS formats across multiple banks/languages (this repo's regexes
+      are illustrative, not exhaustive).
+- [ ] Replace the Fernet emulation with real **SQLCipher for Flutter**
+      (`sqlcipher_flutter_libs` + `sqflite_sqlcipher`), with the encryption
+      key stored in the **Android Keystore**, not an env var.
+- [ ] Port `anomaly.py` / `recurring.py` / `forecast.py` to Dart — they're
+      small and rule-based, no ML runtime required.
+
+### 3.2 On-device ML runtime
+- [ ] Replace the numpy `SoftmaxClassifier` with a real **TensorFlow Lite**
+      (or ONNX Runtime Mobile) model bundled in the app.
+- [ ] Implement on-device retraining: either TFLite's on-device training API,
+      or a hand-rolled SGD step operating on the same flat weight/bias vector
+      (straightforward since the model is linear).
+- [ ] Add model versioning on-device so a distilled update can safely replace
+      the previous model without breaking in-flight predictions.
+
+### 3.3 Real networking + federated orchestration
+- [ ] Stand up an actual backend service (FastAPI/Flask/Cloud Functions) that
+      exposes: `GET /global-weights`, `POST /update` (accepts a device's
+      clipped delta), and a scheduler that runs FL rounds.
+- [ ] Add authentication/device attestation (e.g., Firebase App Check or a
+      signed device token) so the upload endpoint can't be spammed by
+      non-app clients.
+- [ ] Move orchestration to **Flower (`flwr`)** for real client/server
+      communication, retries, and partial-participation handling instead of
+      the current in-process Python loop.
+- [ ] Handle real-world **client availability**: only train when
+      battery/network/idle conditions are met (Pipeline.pdf explicitly calls
+      this out), handle dropped/late clients mid-round without stalling the
+      round.
+- [ ] Rate-limit round frequency — Pipeline.pdf's own note: *"Updates
+      shouldn't be daily. Can cause privacy budget issues."*
+
+### 3.4 Real security
+- [ ] Implement actual **SecAgg+**: Diffie-Hellman pairwise key agreement +
+      Shamir secret sharing for dropout recovery (the current
+      `secure_agg.py` is a faithful *logical* model but uses seeded PRNGs,
+      not real cryptography).
+- [ ] TLS everywhere between app and backend (minimum bar even before
+      SecAgg+, matching Technologies.pdf's own MVP recommendation).
+- [ ] Add the **membership-inference self-test** to the evaluation gate
+      (Pipeline.pdf requires this to run before every rollout).
+- [ ] Key management: Android Keystore on-device, HSM/KMS on the server side.
+- [ ] Basic penetration testing / threat-modelling pass before any real user
+      data is involved.
+
+### 3.5 Scale, robustness, and MLOps
+- [ ] Byzantine-robustness: guard FedAvg against a malicious/faulty client
+      sending a poisoned delta (e.g., add robust-aggregation like trimmed
+      mean/median alongside plain FedAvg).
+- [ ] Move `cloud/db.py` to a real managed DB (Postgres for snapshots,
+      **Neo4j** for the group-split graph at scale, matching
+      Technologies.pdf's production recommendation).
+- [ ] Add **MLflow** (or similar) for model version + privacy-budget-spend
+      tracking across rounds and across app releases.
+- [ ] Staged/canary rollout of distilled models (percentage of devices first,
+      full rollout after a burn-in period) with an automatic rollback path.
+- [ ] Observability: structured logging, round success/failure metrics,
+      model-drift monitoring — all without logging anything privacy-sensitive.
+- [ ] Load-test the FL server for hundreds-to-thousands of concurrent client
+      uploads; test chaos scenarios (dropped connections mid-round, clock
+      skew, duplicate uploads).
+- [ ] Automated test suite: unit tests per module (this repo currently has
+      none), integration tests for a full round, and a regression test that
+      the evaluation gate values don't silently drift.
+
+### 3.6 Compliance and real-world data quality
+- [ ] User consent flow + privacy policy specific to SMS access and financial
+      behavioural profiling (GDPR if any EU users; India's **DPDP Act 2023**
+      given the UPI/INR context here).
+- [ ] Data retention and right-to-erasure handling — even though raw data
+      stays on-device, the *account* and any cloud-side aggregates tied to a
+      user must be deletable on request.
+- [ ] Real bank/UPI SMS format coverage — dozens of banks, multiple
+      languages/scripts, evolving formats; the current regex set is a
+      starting point, not exhaustive. Consider a small on-device NER-style
+      model instead of pure regex once real data volume justifies it.
+- [ ] Handle multi-currency / multi-country users if you expand beyond INR.
+
+### 3.7 Suggested delivery order (lowest risk first)
+1. **Phase 1 — On-device only, no networking.** Ship the Flutter app with
+   parsing, encrypted storage, and the four on-device insights. Zero privacy
+   risk, immediately useful, validates the UX.
+2. **Phase 2 — Federated learning over plain TLS.** Add the category model +
+   nightly delta upload + a minimal FedAvg backend. Skip DP/SecAgg+ for now —
+   this matches Technologies.pdf's own stated MVP path.
+3. **Phase 3 — Add SecAgg+ and central DP** once you have enough real,
+   concurrent users per round for the privacy accounting to be meaningful.
+4. **Phase 4 — Cloud analysis at scale.** Real DB, real graph store, MLflow,
+   staged rollout, monitoring.
+5. **Phase 5 — Research instrumentation** (see Section 4) once the system is
+   handling real traffic, so any paper is grounded in real results.
+
+---
+
+## 4. What would make this Q1-journal-worthy
+
+Today this is a strong, coherent **systems prototype** — not yet a Q1
+research contribution. The gap is not effort, it's novelty + evaluation
+rigor. Below is what specifically needs to change.
+
+### 4.1 Why it isn't there yet
+| Gap | Detail |
+| --- | --- |
+| No novel algorithmic contribution | FedAvg + softmax, Z-score, rule-based recurring detection, NetworkX graph features, standard KD — all textbook techniques, applied but not extended. |
+| Synthetic-only evaluation | `data/generate.py` generates the exact fleet the results are measured against — a self-tuned, circular benchmark in reviewers' eyes. |
+| No baselines | Nothing compares FedAvg vs. centralized training, SecAgg+ vs. plain TLS, central DP vs. local DP, this anomaly method vs. Isolation Forest/autoencoders (all three were explicitly considered in Technologies.pdf but never empirically compared). |
+| Simulated cryptography | `secure_agg.py` is logically faithful but uses seeded PRNGs, not real key agreement — fine for a systems demo, not for a security contribution. |
+| Small, single-run scale | 100 simulated devices, one hyperparameter setting, no seeds/confidence intervals, no sensitivity analysis. |
+| No related-work positioning | No explicit comparison against existing federated-learning-for-personal-finance / spend-categorization / fraud-detection literature. |
+
+### 4.2 Concrete research angles (pick one, not all)
+1. **Non-IID-aware aggregation for skewed categorical financial data** — spend
+   category distributions are naturally long-tailed and highly personal
+   (everyone's "Food" vs "Rent" ratio differs); propose and evaluate an
+   aggregation/weighting scheme that outperforms plain FedAvg on this specific
+   data shape.
+2. **Privacy-utility tradeoff for on-device anomaly detection** — formalize
+   how much DP noise degrades anomaly-detection AUC specifically (not just
+   category accuracy), since anomalies are rare-event/high-variance signals
+   that are usually hit hardest by noise.
+3. **Graph-based repayment/settlement prediction** — extend `cloud/graph.py`
+   from hand-computed features (reciprocity, settlement delay) to a learned
+   **GNN** over the group-split graph that predicts default/delay risk, and
+   show it beats the hand-engineered baseline.
+4. **Federated multi-task learning for category + anomaly + forecast** —
+   Technologies.pdf itself names the shared-encoder multi-task alternative to
+   the single-task softmax used here; implementing and benchmarking it against
+   the single-task baseline is a legitimate, well-scoped contribution.
+5. **Communication-efficient distillation for mobile-budget inference** — study
+   the actual accuracy/latency/communication-cost Pareto frontier of
+   distillation temperature, pool size, and model size against the ≤200–500ms
+   budget, rather than reporting a single distilled configuration.
+
+### 4.3 What the evaluation section needs
+- A real or realistic **public dataset** (anonymized UPI/bank-transaction-style
+  data, or a well-documented, justified synthetic generator with a stated
+  realism argument and sensitivity analysis — not just "we generated it").
+- **Multiple seeds** with mean ± confidence interval for every headline number
+  (accuracy, ε, latency), not a single run.
+- **At least 2–3 baselines** the proposed method is compared against.
+- **Ablations**: vary number of clients/round, non-IID severity, clip norm,
+  noise multiplier, and report how accuracy/ε trade off — turn
+  `config.py`'s tunables into an actual experiment grid.
+- A **threat model + either a real crypto implementation or an explicit,
+  honest scoping statement** that the security layer is a logical model, not
+  a hardened implementation.
+- A **related-work table** positioning this system against prior federated
+  personal-finance / federated anomaly-detection / federated forecasting
+  papers.
+
+### 4.4 Realistic path and venues
+- Use this repo as-is to write a **workshop paper / demo track** submission
+  first (e.g., IEEE PerCom demo, ACM SIGKDD Applied track, IEEE BigData demo)
+  — it is already a strong fit for that bar.
+- Treat that as the seed for a **Q2/Q3 journal** submission once one research
+  angle from §4.2 is implemented and evaluated properly.
+- Reserve the **Q1 submission** for after real data (or a rigorously justified
+  synthetic benchmark), baselines, ablations, and one genuine novel
+  contribution are all in place — realistically, a substantial follow-on
+  research effort beyond the current codebase, not a documentation change.
+
+---
+
+## 5. Quick reference — where everything lives
+
+| Ask | File |
+| --- | --- |
+| "Show me how a transaction gets parsed" | [edge/parser.py](edge/parser.py) |
+| "Show me the encryption" | [edge/storage.py](edge/storage.py) |
+| "Show me the on-device model" | [federated/model.py](federated/model.py) |
+| "Show me what gets transmitted in a round" | [federated/server.py](federated/server.py) (`update_meta` in `run_round`) |
+| "Show me clipping + noise added before transmission" | [federated/client.py](federated/client.py) (`local_update`), [federated/dp.py](federated/dp.py) (`clip_delta`, `local_gaussian_noise`) |
+| "Show me the secure aggregation" | [federated/secure_agg.py](federated/secure_agg.py) |
+| "Show me the federated evaluation (accuracy/F1 gate)" | [federated/client.py](federated/client.py) (`evaluate`), [federated/server.py](federated/server.py) (`_federated_evaluate`, `_confusion_metrics`) |
+| "Show me local-only vs. federated accuracy" | [federated/server.py](federated/server.py) (`local_only_baseline`), rendered at `/compare` |
+| "Show me the deep cloud analysis" | [cloud/aggregator.py](cloud/aggregator.py), [cloud/graph.py](cloud/graph.py), [cloud/distill.py](cloud/distill.py) |
+| "Show me the population behavioural statistics" | [cloud/statistics.py](cloud/statistics.py), rendered at `/analytics` |
+| "Show me original data vs. what the dashboard shows" | [cloud/reference.py](cloud/reference.py), rendered at `/compare` |
+| "Show me the dashboard" | [dashboard/app.py](dashboard/app.py), [dashboard/templates/index.html](dashboard/templates/index.html) |
+| "Run the whole thing" | `py run_example.py` (2 phones) or `py simulate.py` (100 phones), then `py -m dashboard.app` -> http://127.0.0.1:5050 |
+| "All the tunable numbers" | [config.py](config.py) |

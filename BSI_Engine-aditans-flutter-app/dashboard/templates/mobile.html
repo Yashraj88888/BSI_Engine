@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BSI Mobile Test Bench</title>
+  <style>
+    :root { --ink:#18232b; --muted:#68757c; --paper:#f5f3ed; --panel:#fff; --accent:#d75b3f; --line:#ddd9ce; --good:#2d7658; }
+    * { box-sizing:border-box; } body { margin:0; color:var(--ink); background:var(--paper); font:15px/1.5 Georgia, serif; }
+    main { max-width:1050px; margin:0 auto; padding:40px 22px 70px; } header { display:flex; justify-content:space-between; align-items:end; gap:20px; border-bottom:2px solid var(--ink); padding-bottom:20px; }
+    h1 { font-size:clamp(2rem,5vw,4.5rem); line-height:.95; margin:0; letter-spacing:0; font-weight:500; } h2 { margin:0 0 12px; font-size:1.35rem; }
+    .eyebrow { color:var(--accent); font:700 11px/1.2 Arial,sans-serif; letter-spacing:1.5px; text-transform:uppercase; } .status { color:var(--muted); text-align:right; }
+    .layout { display:grid; grid-template-columns:minmax(280px, .9fr) minmax(300px, 1.1fr); gap:24px; margin-top:28px; } section { background:var(--panel); border:1px solid var(--line); padding:22px; }
+    label { display:block; font:700 12px Arial,sans-serif; text-transform:uppercase; letter-spacing:.7px; margin:14px 0 6px; } input, textarea, select { width:100%; border:1px solid var(--line); background:#fbfaf7; color:var(--ink); padding:10px; font:14px/1.4 Consolas,monospace; }
+    textarea { min-height:260px; resize:vertical; } button { border:0; background:var(--ink); color:#fff; padding:11px 16px; cursor:pointer; font:700 12px Arial,sans-serif; text-transform:uppercase; letter-spacing:.6px; margin-top:14px; } button.secondary { background:var(--accent); }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; } .actions button { margin-top:0; } pre { white-space:pre-wrap; overflow:auto; background:#18232b; color:#e7eee8; padding:15px; min-height:180px; font:12px/1.5 Consolas,monospace; }
+    .metrics { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; } .metric { border-top:3px solid var(--accent); padding:9px 0; } .metric b { display:block; font-size:1.5rem; font-weight:500; } .metric span { color:var(--muted); font:11px Arial,sans-serif; text-transform:uppercase; }
+    @media (max-width:700px) { header { display:block; } .status { text-align:left; margin-top:14px; } .layout { grid-template-columns:1fr; } main { padding-top:25px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header><div><div class="eyebrow">On-device integration bench</div><h1>Mobile test<br>bench</h1></div><div class="status" id="server-status">Checking server state...</div></header>
+  <div class="layout">
+    <section>
+      <h2>Load local transactions</h2>
+      <p>Paste the existing JSON record format. Records can contain an <code>sms</code> field and will be parsed locally by the reference edge pipeline.</p>
+      <label for="device">Device ID</label><input id="device" value="phone-a">
+      <label for="region">Region</label><input id="region" value="Bengaluru">
+      <label for="records">JSON records</label>
+      <textarea id="records">[
+  {"ts":"2026-08-20T09:15:00","amount":240,"vendor":"Fresh Mart","channel":"UPI","category":"Groceries"},
+  {"ts":"2026-08-21T18:30:00","sms":"Debited Rs. 480 to Metro Cafe via UPI on 21-Aug-26 18:30","category":"Food"},
+  {"ts":"2026-08-22T08:00:00","amount":42000,"vendor":"Acme Payroll","channel":"NETBANKING","category":"Income"}
+]</textarea>
+      <div class="actions"><button class="secondary" id="preview">Run on-device preview</button><button id="clear">Clear output</button></div>
+    </section>
+    <section>
+      <h2>Training diagnostics</h2><div class="metrics" id="metrics"><div class="metric"><b>--</b><span>Training examples</span></div><div class="metric"><b>--</b><span>Validation examples</span></div><div class="metric"><b>--</b><span>Delta norm</span></div><div class="metric"><b>--</b><span>Round / version</span></div></div>
+      <div class="actions"><button id="upload" disabled>Upload summary + update</button><button id="advance">Advance round</button></div>
+      <label for="output">Result</label><pre id="output">No data processed yet.</pre>
+    </section>
+  </div>
+</main>
+<script>
+  let preview = null;
+  const output = document.getElementById('output');
+  const status = document.getElementById('server-status');
+  const show = value => { output.textContent = JSON.stringify(value, null, 2); };
+  const call = async (url, options) => { const response = await fetch(url, options); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Request failed'); return data; };
+  async function refreshStatus() { try { const s = await call('/api/mobile/status'); status.textContent = `Round ${s.round_id} · model ${s.model_version} · ${s.pending_updates} pending`; } catch (e) { status.textContent = e.message; } }
+  document.getElementById('preview').onclick = async () => { try {
+    const records = JSON.parse(document.getElementById('records').value);
+    preview = await call('/api/mobile/local-preview', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({device_id:document.getElementById('device').value, region:document.getElementById('region').value, records})});
+    const d = preview.diagnostics; document.getElementById('metrics').innerHTML = `<div class="metric"><b>${d.training_examples}</b><span>Training examples</span></div><div class="metric"><b>${d.validation_examples}</b><span>Validation examples</span></div><div class="metric"><b>${d.delta_norm.toFixed(3)}</b><span>Delta norm</span></div><div class="metric"><b>${d.round_id} / ${d.model_version}</b><span>Round / version</span></div>`;
+    document.getElementById('upload').disabled = false; show({insights:preview.insights, diagnostics:d});
+  } catch (e) { show({error:e.message}); } };
+  document.getElementById('upload').onclick = async () => { try { await call('/api/mobile/summary', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(preview.summary)}); const result = await call('/api/mobile/update', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...preview.update, device_id:preview.device_id, region:preview.region})}); show(result); await refreshStatus(); } catch (e) { show({error:e.message}); } };
+  document.getElementById('advance').onclick = async () => { try { show(await call('/api/mobile/round/advance', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({})})); await refreshStatus(); } catch (e) { show({error:e.message}); } };
+  document.getElementById('clear').onclick = () => { preview = null; output.textContent = 'No data processed yet.'; document.getElementById('upload').disabled = true; };
+  refreshStatus();
+</script>
+</body></html>

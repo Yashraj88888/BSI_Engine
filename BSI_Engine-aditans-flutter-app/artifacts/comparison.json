@@ -1,0 +1,964 @@
+{
+  "generated_at": "2026-08-22T18:55:51",
+  "raw": {
+    "generated_at": "2026-08-22T18:55:43",
+    "fleet": {
+      "devices": 100,
+      "n_transactions": 20634,
+      "total_spend": 22343670.59,
+      "total_income": 25901124.57
+    },
+    "category_breakdown": [
+      {
+        "category": "Food",
+        "amount": 1478279.5
+      },
+      {
+        "category": "Groceries",
+        "amount": 2674930.69
+      },
+      {
+        "category": "Transport",
+        "amount": 788082.36
+      },
+      {
+        "category": "Shopping",
+        "amount": 4791207.65
+      },
+      {
+        "category": "Utilities",
+        "amount": 349542.0
+      },
+      {
+        "category": "Entertainment",
+        "amount": 846123.54
+      },
+      {
+        "category": "Health",
+        "amount": 1150674.7
+      },
+      {
+        "category": "Rent",
+        "amount": 9008211.31
+      },
+      {
+        "category": "Transfer",
+        "amount": 591457.93
+      },
+      {
+        "category": "Misc",
+        "amount": 665160.91
+      }
+    ],
+    "time_of_day": [
+      {
+        "hour": 0,
+        "amount": 0.0
+      },
+      {
+        "hour": 1,
+        "amount": 0.0
+      },
+      {
+        "hour": 2,
+        "amount": 0.0
+      },
+      {
+        "hour": 3,
+        "amount": 0.0
+      },
+      {
+        "hour": 4,
+        "amount": 0.0
+      },
+      {
+        "hour": 5,
+        "amount": 0.0
+      },
+      {
+        "hour": 6,
+        "amount": 0.0
+      },
+      {
+        "hour": 7,
+        "amount": 0.0
+      },
+      {
+        "hour": 8,
+        "amount": 1665470.02
+      },
+      {
+        "hour": 9,
+        "amount": 1865619.35
+      },
+      {
+        "hour": 10,
+        "amount": 1344904.58
+      },
+      {
+        "hour": 11,
+        "amount": 1262194.71
+      },
+      {
+        "hour": 12,
+        "amount": 1094210.08
+      },
+      {
+        "hour": 13,
+        "amount": 1898983.17
+      },
+      {
+        "hour": 14,
+        "amount": 1169459.0
+      },
+      {
+        "hour": 15,
+        "amount": 1259952.93
+      },
+      {
+        "hour": 16,
+        "amount": 1388113.85
+      },
+      {
+        "hour": 17,
+        "amount": 1298630.58
+      },
+      {
+        "hour": 18,
+        "amount": 1491794.58
+      },
+      {
+        "hour": 19,
+        "amount": 1771551.47
+      },
+      {
+        "hour": 20,
+        "amount": 2085644.59
+      },
+      {
+        "hour": 21,
+        "amount": 1918282.59
+      },
+      {
+        "hour": 22,
+        "amount": 780265.54
+      },
+      {
+        "hour": 23,
+        "amount": 48593.55
+      }
+    ],
+    "day_of_week": [
+      {
+        "day": "Mon",
+        "amount": 3222654.5
+      },
+      {
+        "day": "Tue",
+        "amount": 3194819.73
+      },
+      {
+        "day": "Wed",
+        "amount": 3068242.93
+      },
+      {
+        "day": "Thu",
+        "amount": 3157497.39
+      },
+      {
+        "day": "Fri",
+        "amount": 3106623.73
+      },
+      {
+        "day": "Sat",
+        "amount": 3313987.02
+      },
+      {
+        "day": "Sun",
+        "amount": 3279845.29
+      }
+    ],
+    "regions": [
+      {
+        "region": "Bengaluru",
+        "devices": 27,
+        "spend": 6099731.79,
+        "income": 7062918.06,
+        "top_category": "Rent",
+        "avg_spend_per_device": 225915.99
+      },
+      {
+        "region": "Hyderabad",
+        "devices": 21,
+        "spend": 4770143.71,
+        "income": 5379560.98,
+        "top_category": "Rent",
+        "avg_spend_per_device": 227149.7
+      },
+      {
+        "region": "Chennai",
+        "devices": 15,
+        "spend": 3355084.01,
+        "income": 3934509.19,
+        "top_category": "Rent",
+        "avg_spend_per_device": 223672.27
+      },
+      {
+        "region": "Delhi",
+        "devices": 13,
+        "spend": 2907521.68,
+        "income": 3316181.61,
+        "top_category": "Rent",
+        "avg_spend_per_device": 223655.51
+      },
+      {
+        "region": "Pune",
+        "devices": 13,
+        "spend": 2773829.66,
+        "income": 3394582.64,
+        "top_category": "Rent",
+        "avg_spend_per_device": 213371.51
+      },
+      {
+        "region": "Mumbai",
+        "devices": 11,
+        "spend": 2437359.74,
+        "income": 2813372.09,
+        "top_category": "Rent",
+        "avg_spend_per_device": 221578.16
+      }
+    ],
+    "sample_devices": [
+      {
+        "device_id": "dev-000",
+        "region": "Pune",
+        "n_transactions": 212,
+        "sample_transactions": [
+          {
+            "ts": "2026-04-25T10:38",
+            "vendor": "Salary Credit",
+            "amount": 44940.71,
+            "category": "Income",
+            "channel": "NETBANKING"
+          },
+          {
+            "ts": "2026-04-25T19:34",
+            "vendor": "NestAway",
+            "amount": 17046.98,
+            "category": "Rent",
+            "channel": "CARD"
+          },
+          {
+            "ts": "2026-04-27T13:36",
+            "vendor": "Third Wave Coffee",
+            "amount": 407.78,
+            "category": "Food",
+            "channel": "WALLET"
+          },
+          {
+            "ts": "2026-05-01T12:42",
+            "vendor": "ATM Withdrawal",
+            "amount": 2461.7,
+            "category": "Misc",
+            "channel": "CARD"
+          },
+          {
+            "ts": "2026-05-01T19:30",
+            "vendor": "IndianOil",
+            "amount": 278.88,
+            "category": "Transport",
+            "channel": "UPI"
+          },
+          {
+            "ts": "2026-05-02T20:51",
+            "vendor": "Spotify",
+            "amount": 253.14,
+            "category": "Entertainment",
+            "channel": "UPI"
+          },
+          {
+            "ts": "2026-05-02T22:36",
+            "vendor": "Zepto",
+            "amount": 900.65,
+            "category": "Groceries",
+            "channel": "CARD"
+          },
+          {
+            "ts": "2026-05-03T11:28",
+            "vendor": "Jio",
+            "amount": 440.96,
+            "category": "Utilities",
+            "channel": "UPI"
+          }
+        ]
+      },
+      {
+        "device_id": "dev-001",
+        "region": "Chennai",
+        "n_transactions": 220,
+        "sample_transactions": [
+          {
+            "ts": "2026-04-25T15:36",
+            "vendor": "Amazon",
+            "amount": 1130.74,
+            "category": "Shopping",
+            "channel": "UPI"
+          },
+          {
+            "ts": "2026-04-25T21:28",
+            "vendor": "Croma",
+            "amount": 1432.5,
+            "category": "Shopping",
+            "channel": "CARD"
+          },
+          {
+            "ts": "2026-04-25T21:57",
+            "vendor": "Zomato",
+            "amount": 287.64,
+            "category": "Food",
+            "channel": "CARD"
+          },
+          {
+            "ts": "2026-04-25T22:04",
+            "vendor": "Cult Fit",
+            "amount": 778.69,
+            "category": "Health",
+            "channel": "NETBANKING"
+          },
+          {
+            "ts": "2026-04-26T21:51",
+            "vendor": "Chaayos",
+            "amount": 316.0,
+            "category": "Food",
+            "channel": "UPI"
+          },
+          {
+            "ts": "2026-04-27T08:19",
+            "vendor": "Chaayos",
+            "amount": 202.77,
+            "category": "Food",
+            "channel": "UPI"
+          },
+          {
+            "ts": "2026-04-27T08:20",
+            "vendor": "HPCL",
+            "amount": 241.54,
+            "category": "Transport",
+            "channel": "WALLET"
+          },
+          {
+            "ts": "2026-04-27T21:57",
+            "vendor": "Dominos",
+            "amount": 297.22,
+            "category": "Food",
+            "channel": "WALLET"
+          }
+        ]
+      },
+      {
+        "device_id": "dev-002",
+        "region": "Hyderabad",
+        "n_transactions": 168,
+        "sample_transactions": [
+          {
+            "ts": "2026-04-25T16:11",
+            "vendor": "Spotify",
+            "amount": 265.4,
+            "category": "Entertainment",
+            "channel": "UPI"
+          },
+          {
+            "ts": "2026-04-25T19:55",
+            "vendor": "Netflix",
+            "amount": 220.36,
+            "category": "Entertainment",
+            "channel": "UPI"
+          },
+          {
+            "ts": "2026-04-28T10:29",
+            "vendor": "Freelance Payout",
+            "amount": 51972.6,
+            "category": "Income",
+            "channel": "NETBANKING"
+          },
+          {
+            "ts": "2026-04-28T19:12",
+            "vendor": "IndianOil",
+            "amount": 236.65,
+            "category": "Transport",
+            "channel": "NETBANKING"
+          },
+          {
+            "ts": "2026-04-29T09:11",
+            "vendor": "Swiggy",
+            "amount": 356.79,
+            "category": "Food",
+            "channel": "NETBANKING"
+          },
+          {
+            "ts": "2026-04-29T20:51",
+            "vendor": "Misc Merchant",
+            "amount": 474.47,
+            "category": "Misc",
+            "channel": "UPI"
+          },
+          {
+            "ts": "2026-04-30T19:32",
+            "vendor": "Myntra",
+            "amount": 2029.74,
+            "category": "Shopping",
+            "channel": "UPI"
+          },
+          {
+            "ts": "2026-05-04T20:53",
+            "vendor": "BookMyShow",
+            "amount": 503.37,
+            "category": "Entertainment",
+            "channel": "UPI"
+          }
+        ]
+      }
+    ]
+  },
+  "dashboard": {
+    "fleet": {
+      "devices": 100,
+      "total_spend": 22343678.72,
+      "total_income": 25901125.96,
+      "net_savings": 3557447.24,
+      "anomalies_flagged": 478,
+      "recurring_monthly_commit": 2280550.72,
+      "forecast_next_30d": 15140060.33
+    },
+    "category_breakdown": [
+      {
+        "category": "Food",
+        "amount": 1478290.28
+      },
+      {
+        "category": "Groceries",
+        "amount": 2674936.52
+      },
+      {
+        "category": "Transport",
+        "amount": 788084.05
+      },
+      {
+        "category": "Shopping",
+        "amount": 4791183.52
+      },
+      {
+        "category": "Utilities",
+        "amount": 349545.11
+      },
+      {
+        "category": "Entertainment",
+        "amount": 846135.48
+      },
+      {
+        "category": "Health",
+        "amount": 1150685.15
+      },
+      {
+        "category": "Rent",
+        "amount": 9008208.04
+      },
+      {
+        "category": "Transfer",
+        "amount": 591455.21
+      },
+      {
+        "category": "Misc",
+        "amount": 665155.36
+      }
+    ],
+    "regions": [
+      {
+        "region": "Bengaluru",
+        "devices": 27,
+        "spend": 6099746.21,
+        "income": 7062921.21,
+        "top_category": "Rent",
+        "avg_spend_per_device": 225916.53
+      },
+      {
+        "region": "Hyderabad",
+        "devices": 21,
+        "spend": 4770137.84,
+        "income": 5379561.34,
+        "top_category": "Rent",
+        "avg_spend_per_device": 227149.42
+      },
+      {
+        "region": "Chennai",
+        "devices": 15,
+        "spend": 3355085.97,
+        "income": 3934508.91,
+        "top_category": "Rent",
+        "avg_spend_per_device": 223672.4
+      },
+      {
+        "region": "Delhi",
+        "devices": 13,
+        "spend": 2907529.03,
+        "income": 3316182.47,
+        "top_category": "Rent",
+        "avg_spend_per_device": 223656.08
+      },
+      {
+        "region": "Pune",
+        "devices": 13,
+        "spend": 2773827.95,
+        "income": 3394582.35,
+        "top_category": "Rent",
+        "avg_spend_per_device": 213371.38
+      },
+      {
+        "region": "Mumbai",
+        "devices": 11,
+        "spend": 2437351.72,
+        "income": 2813369.68,
+        "top_category": "Rent",
+        "avg_spend_per_device": 221577.43
+      }
+    ],
+    "time_of_day": [
+      {
+        "hour": 0,
+        "amount": 0.0
+      },
+      {
+        "hour": 1,
+        "amount": 0.0
+      },
+      {
+        "hour": 2,
+        "amount": 0.0
+      },
+      {
+        "hour": 3,
+        "amount": 0.0
+      },
+      {
+        "hour": 4,
+        "amount": 0.0
+      },
+      {
+        "hour": 5,
+        "amount": 0.0
+      },
+      {
+        "hour": 6,
+        "amount": 0.0
+      },
+      {
+        "hour": 7,
+        "amount": 0.0
+      },
+      {
+        "hour": 8,
+        "amount": 1665468.34
+      },
+      {
+        "hour": 9,
+        "amount": 1865629.79
+      },
+      {
+        "hour": 10,
+        "amount": 1344908.58
+      },
+      {
+        "hour": 11,
+        "amount": 1262197.36
+      },
+      {
+        "hour": 12,
+        "amount": 1094210.58
+      },
+      {
+        "hour": 13,
+        "amount": 1898992.38
+      },
+      {
+        "hour": 14,
+        "amount": 1169454.82
+      },
+      {
+        "hour": 15,
+        "amount": 1259953.97
+      },
+      {
+        "hour": 16,
+        "amount": 1388113.39
+      },
+      {
+        "hour": 17,
+        "amount": 1298626.54
+      },
+      {
+        "hour": 18,
+        "amount": 1491789.27
+      },
+      {
+        "hour": 19,
+        "amount": 1771540.5
+      },
+      {
+        "hour": 20,
+        "amount": 2085635.42
+      },
+      {
+        "hour": 21,
+        "amount": 1918285.94
+      },
+      {
+        "hour": 22,
+        "amount": 780278.14
+      },
+      {
+        "hour": 23,
+        "amount": 48593.7
+      }
+    ],
+    "day_of_week": [
+      {
+        "day": "Mon",
+        "amount": 3222648.57
+      },
+      {
+        "day": "Tue",
+        "amount": 3194829.05
+      },
+      {
+        "day": "Wed",
+        "amount": 3068246.91
+      },
+      {
+        "day": "Thu",
+        "amount": 3157491.89
+      },
+      {
+        "day": "Fri",
+        "amount": 3106630.63
+      },
+      {
+        "day": "Sat",
+        "amount": 3313983.93
+      },
+      {
+        "day": "Sun",
+        "amount": 3279847.74
+      }
+    ]
+  },
+  "evaluation": {
+    "local_only": {
+      "n_devices": 100,
+      "mean_accuracy": 0.8235344262295082,
+      "min_accuracy": 0.7390163934426229,
+      "max_accuracy": 0.8881967213114754
+    },
+    "federated": {
+      "final_accuracy": 0.9066,
+      "accuracy_target": 0.88,
+      "rounds": [
+        {
+          "round": 1,
+          "participants": 20,
+          "accuracy": 0.3807,
+          "macro_f1": 0.1917,
+          "epsilon": 2.564,
+          "gate_passed": false,
+          "regions": {
+            "Bengaluru": 4,
+            "Mumbai": 4,
+            "Pune": 3,
+            "Hyderabad": 3,
+            "Delhi": 3,
+            "Chennai": 3
+          }
+        },
+        {
+          "round": 2,
+          "participants": 20,
+          "accuracy": 0.5318,
+          "macro_f1": 0.3472,
+          "epsilon": 3.053,
+          "gate_passed": false,
+          "regions": {
+            "Chennai": 4,
+            "Hyderabad": 4,
+            "Pune": 3,
+            "Mumbai": 3,
+            "Delhi": 3,
+            "Bengaluru": 3
+          }
+        },
+        {
+          "round": 3,
+          "participants": 20,
+          "accuracy": 0.6489,
+          "macro_f1": 0.4254,
+          "epsilon": 3.428,
+          "gate_passed": false,
+          "regions": {
+            "Bengaluru": 4,
+            "Hyderabad": 4,
+            "Pune": 3,
+            "Chennai": 3,
+            "Mumbai": 3,
+            "Delhi": 3
+          }
+        },
+        {
+          "round": 4,
+          "participants": 20,
+          "accuracy": 0.7895,
+          "macro_f1": 0.6547,
+          "epsilon": 3.713,
+          "gate_passed": false,
+          "regions": {
+            "Hyderabad": 4,
+            "Bengaluru": 4,
+            "Delhi": 3,
+            "Pune": 3,
+            "Chennai": 3,
+            "Mumbai": 3
+          }
+        },
+        {
+          "round": 5,
+          "participants": 20,
+          "accuracy": 0.7866,
+          "macro_f1": 0.6511,
+          "epsilon": 3.921,
+          "gate_passed": false,
+          "regions": {
+            "Pune": 4,
+            "Hyderabad": 4,
+            "Bengaluru": 3,
+            "Mumbai": 3,
+            "Chennai": 3,
+            "Delhi": 3
+          }
+        },
+        {
+          "round": 6,
+          "participants": 20,
+          "accuracy": 0.8489,
+          "macro_f1": 0.7352,
+          "epsilon": 4.13,
+          "gate_passed": false,
+          "regions": {
+            "Hyderabad": 4,
+            "Pune": 4,
+            "Bengaluru": 3,
+            "Delhi": 3,
+            "Mumbai": 3,
+            "Chennai": 3
+          }
+        },
+        {
+          "round": 7,
+          "participants": 20,
+          "accuracy": 0.8613,
+          "macro_f1": 0.7769,
+          "epsilon": 4.338,
+          "gate_passed": false,
+          "regions": {
+            "Mumbai": 4,
+            "Bengaluru": 4,
+            "Delhi": 3,
+            "Pune": 3,
+            "Hyderabad": 3,
+            "Chennai": 3
+          }
+        },
+        {
+          "round": 8,
+          "participants": 20,
+          "accuracy": 0.8816,
+          "macro_f1": 0.7654,
+          "epsilon": 4.547,
+          "gate_passed": true,
+          "regions": {
+            "Pune": 4,
+            "Mumbai": 4,
+            "Chennai": 3,
+            "Hyderabad": 3,
+            "Delhi": 3,
+            "Bengaluru": 3
+          }
+        },
+        {
+          "round": 9,
+          "participants": 20,
+          "accuracy": 0.8934,
+          "macro_f1": 0.8112,
+          "epsilon": 4.756,
+          "gate_passed": true,
+          "regions": {
+            "Hyderabad": 4,
+            "Pune": 4,
+            "Chennai": 3,
+            "Mumbai": 3,
+            "Delhi": 3,
+            "Bengaluru": 3
+          }
+        },
+        {
+          "round": 10,
+          "participants": 20,
+          "accuracy": 0.902,
+          "macro_f1": 0.8072,
+          "epsilon": 4.964,
+          "gate_passed": true,
+          "regions": {
+            "Hyderabad": 4,
+            "Chennai": 4,
+            "Delhi": 3,
+            "Pune": 3,
+            "Bengaluru": 3,
+            "Mumbai": 3
+          }
+        },
+        {
+          "round": 11,
+          "participants": 20,
+          "accuracy": 0.8997,
+          "macro_f1": 0.8539,
+          "epsilon": 5.163,
+          "gate_passed": true,
+          "regions": {
+            "Chennai": 4,
+            "Pune": 4,
+            "Delhi": 3,
+            "Bengaluru": 3,
+            "Mumbai": 3,
+            "Hyderabad": 3
+          }
+        },
+        {
+          "round": 12,
+          "participants": 20,
+          "accuracy": 0.8889,
+          "macro_f1": 0.7987,
+          "epsilon": 5.284,
+          "gate_passed": true,
+          "regions": {
+            "Delhi": 4,
+            "Bengaluru": 4,
+            "Hyderabad": 3,
+            "Pune": 3,
+            "Chennai": 3,
+            "Mumbai": 3
+          }
+        },
+        {
+          "round": 13,
+          "participants": 20,
+          "accuracy": 0.9007,
+          "macro_f1": 0.844,
+          "epsilon": 5.404,
+          "gate_passed": true,
+          "regions": {
+            "Chennai": 4,
+            "Delhi": 4,
+            "Mumbai": 3,
+            "Hyderabad": 3,
+            "Bengaluru": 3,
+            "Pune": 3
+          }
+        },
+        {
+          "round": 14,
+          "participants": 20,
+          "accuracy": 0.9128,
+          "macro_f1": 0.8226,
+          "epsilon": 5.525,
+          "gate_passed": true,
+          "regions": {
+            "Pune": 4,
+            "Delhi": 4,
+            "Mumbai": 3,
+            "Hyderabad": 3,
+            "Bengaluru": 3,
+            "Chennai": 3
+          }
+        },
+        {
+          "round": 15,
+          "participants": 20,
+          "accuracy": 0.9115,
+          "macro_f1": 0.8577,
+          "epsilon": 5.646,
+          "gate_passed": true,
+          "regions": {
+            "Pune": 4,
+            "Mumbai": 4,
+            "Chennai": 3,
+            "Delhi": 3,
+            "Bengaluru": 3,
+            "Hyderabad": 3
+          }
+        },
+        {
+          "round": 16,
+          "participants": 20,
+          "accuracy": 0.9131,
+          "macro_f1": 0.8362,
+          "epsilon": 5.766,
+          "gate_passed": true,
+          "regions": {
+            "Delhi": 4,
+            "Bengaluru": 4,
+            "Hyderabad": 3,
+            "Chennai": 3,
+            "Pune": 3,
+            "Mumbai": 3
+          }
+        },
+        {
+          "round": 17,
+          "participants": 20,
+          "accuracy": 0.8941,
+          "macro_f1": 0.8583,
+          "epsilon": 5.887,
+          "gate_passed": true,
+          "regions": {
+            "Delhi": 4,
+            "Chennai": 4,
+            "Pune": 3,
+            "Hyderabad": 3,
+            "Bengaluru": 3,
+            "Mumbai": 3
+          }
+        },
+        {
+          "round": 18,
+          "participants": 20,
+          "accuracy": 0.9066,
+          "macro_f1": 0.8216,
+          "epsilon": 6.007,
+          "gate_passed": true,
+          "regions": {
+            "Pune": 4,
+            "Delhi": 4,
+            "Mumbai": 3,
+            "Chennai": 3,
+            "Bengaluru": 3,
+            "Hyderabad": 3
+          }
+        }
+      ]
+    },
+    "improvement_pp": 8.31,
+    "privacy": {
+      "epsilon": 6.007,
+      "delta": 1e-05,
+      "secure_aggregation": true,
+      "noise_multiplier": 1.2
+    },
+    "gate_passed": true
+  }
+}
