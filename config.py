@@ -140,4 +140,4 @@ DASHBOARD_PORT = int(os.environ.get("BSI_DASHBOARD_PORT", os.environ.get("PORT",
 
 
 # Mobile dev adapter.
-MOBILE_AUTO_ADVANCE_MIN_UPDATES = 2
+MOBILE_AUTO_ADVANCE_MIN_UPDATES = 1
