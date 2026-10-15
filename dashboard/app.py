@@ -60,6 +60,9 @@ def _load_raw() -> dict:
         except Exception as e:
             app.logger.warning("Failed to load dashboard.json: %s", e)
 
+    if config.LIVE_ONLY:
+        return {}  # real phones only: never fall back to simulated/mock data
+
     # 2. SQLite direct read (no dependency on cloud.db.CloudDB)
     if os.path.exists(config.CLOUD_DB_PATH):
         try:
@@ -190,7 +193,7 @@ def _require_raw() -> tuple[dict | None, tuple | None]:
         return None, _error_response(
             "No data available.",
             "NO_DATA",
-            "Run `py simulate.py` or generate mock data first.",
+            "Waiting for the first phone to upload a summary (POST /api/mobile/summary).",
             404,
         )
     return raw, None

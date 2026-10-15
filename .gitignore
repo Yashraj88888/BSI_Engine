@@ -58,3 +58,11 @@ BSI_Engine_-aditans-flutter-app/
 *flutter-app/
 *flutter_app/
 
+
+# Simulated / runtime state (live mode builds these from real phones)
+artifacts/cloud.db
+artifacts/comparison.json
+artifacts/dashboard.json
+artifacts/mobile_state.json
+artifacts/mobile_summaries.json
+artifacts/*.tmp

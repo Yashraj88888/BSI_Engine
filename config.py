@@ -25,8 +25,14 @@ MOBILE_SUMMARIES_PATH = os.path.join(ARTIFACT_DIR, "mobile_summaries.json")
 
 os.makedirs(ARTIFACT_DIR, exist_ok=True)
 
-# First boot on an empty persistent disk: seed with the repo's artifacts.
-if ARTIFACT_DIR != _REPO_ARTIFACT_DIR and os.path.isdir(_REPO_ARTIFACT_DIR):
+# LIVE_ONLY (default on): the dashboard/model state come exclusively from real
+# phones. No simulated data is seeded or served. Set BSI_LIVE_ONLY=0 to get the
+# old simulation behaviour (py simulate.py) for local demos.
+LIVE_ONLY = os.environ.get("BSI_LIVE_ONLY", "1") != "0"
+
+# First boot on an empty persistent disk (simulation mode only): seed artifacts.
+if (not LIVE_ONLY and ARTIFACT_DIR != _REPO_ARTIFACT_DIR
+        and os.path.isdir(_REPO_ARTIFACT_DIR)):
     import shutil
     for _name in os.listdir(_REPO_ARTIFACT_DIR):
         _src = os.path.join(_REPO_ARTIFACT_DIR, _name)

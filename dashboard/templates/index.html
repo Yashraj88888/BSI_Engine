@@ -447,7 +447,7 @@ async function loadData() {
     const compare = await compareRes.json();
     render(data, compare);
   } catch(e) {
-    document.body.innerHTML = `<div class="loading" style="height:100vh">Failed to load data. Run <code>python simulate.py</code> first.</div>`;
+    document.body.innerHTML = `<div class="loading" style="height:100vh">Waiting for the first phone to sync… (this page refreshes automatically)</div>`;
   }
 }
 
