@@ -395,7 +395,8 @@ def make_inequality_fragility():
     print("Generated:", out_path)
 
 # ---------------------------------------------------------------------------
-# Figure 8: Behavioral Cohorts & P2P Settlement
+# ---------------------------------------------------------------------------
+# Figure 8: Behavioral Cohorts & Microeconomic Demand Dynamics
 # ---------------------------------------------------------------------------
 def make_cohorts_network():
     cohort_data = db_data.get('behavioural_statistics', {}).get('cohort_segmentation', {})
@@ -417,24 +418,24 @@ def make_cohorts_network():
     ax1.add_artist(center_circle)
     ax1.set_title('K-Means Behavioral Cohort Clusters (K=4)', fontsize=10, fontweight='bold', pad=10)
 
-    # P2P Network Graph Metrics Card Plot
+    # Microeconomic Demand & Behavioral Dynamics Card Plot
     ax2.axis('off')
-    gm = db_data.get('graph_metrics', {})
-    reciprocity = gm.get('reciprocity', 0.642)
-    unsettled = gm.get('unsettled_ratio', 0.285)
-    volume = gm.get('total_volume', 845200.0) / 1000.0
-    days = gm.get('avg_settlement_days', 4.8)
+    timing = db_data.get('behavioural_statistics', {}).get('timing_patterns', {})
+    savings = db_data.get('behavioural_statistics', {}).get('savings_analysis', {})
+    peak_hr = timing.get('peak_hour', 18)
+    weekend_pct = timing.get('weekend_share_pct', 24.22)
+    savings_rate = savings.get('population_mean_savings_rate_pct', 90.2)
 
     box = patches.FancyBboxPatch((0.05, 0.05), 0.9, 0.9, boxstyle="round,pad=0.03", fc="#F8FAFC", ec="#CBD5E1", lw=1.5)
     ax2.add_patch(box)
     
-    ax2.text(0.5, 0.85, "P2P SPLIT SETTLEMENT NETWORK TOPOLOGY", ha='center', va='center', fontsize=9.5, fontweight='bold', color='#1E3A8A')
+    ax2.text(0.5, 0.85, "BEHAVIORAL TIMING & DEMAND DYNAMICS", ha='center', va='center', fontsize=9.5, fontweight='bold', color='#1E3A8A')
     
     metrics = [
-        ("Network Reciprocity Index", f"{reciprocity * 100:.1f}%", "Bilateral debt closure balance"),
-        ("Unsettled Debt Volume", f"₹{volume:.1f}k", "Net floating split liability"),
-        ("Unsettled Exposure Ratio", f"{unsettled * 100:.1f}%", "Fraction of open obligations"),
-        ("Mean Debt Settlement Latency", f"{days:.1f} Days", "Average inter-peer clearance time")
+        ("Peak Transaction Hour", f"{peak_hr}:00 - {peak_hr+2}:00", "Diurnal velocity surge: ₹37.0k peak volume"),
+        ("Weekend Expenditure Share", f"{weekend_pct:.1f}%", "Friday-Sunday discretionary volume surge"),
+        ("AIDS Cross-Price Elasticity", "-0.40 Elasticity", "Food vs. Entertainment budget crowding-out"),
+        ("Fleet Savings Buffer", f"{savings_rate:.1f}% Ratio", "Basel III household liquidity reserve")
     ]
     
     y_starts = [0.68, 0.48, 0.28, 0.08]

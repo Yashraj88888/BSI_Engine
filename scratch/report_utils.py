@@ -235,6 +235,98 @@ def add_figure(doc, img_path, caption, width=Inches(6.5)):
     run_cap = p_cap.add_run(caption)
     format_run(run_cap, name=DEFAULT_FONT, size_pt=9, color=COLOR_MUTED, italic=True)
 
+def add_photo_placeholder(doc, title, description, caption=None, width_dxa=TOTAL_BODY_WIDTH_DXA, height_pt=170, aspect_hint='6.5" × 2.5" (300 DPI)'):
+    """
+    Creates an executive framed placeholder box with dashed borders, light shading,
+    centered camera icon, detailed photo requirements, and an official figure caption.
+    Users can paste or affix photos directly into this slot.
+    """
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.autofit = False
+    
+    tblPr_xml = f'''
+    <w:tblPr {nsdecls("w")}>
+        <w:tblW w:w="{width_dxa}" w:type="dxa"/>
+        <w:jc w:val="left"/>
+        <w:tblInd w:w="0" w:type="dxa"/>
+        <w:tblBorders>
+            <w:top w:val="dashed" w:sz="12" w:space="0" w:color="64748B"/>
+            <w:left w:val="dashed" w:sz="12" w:space="0" w:color="64748B"/>
+            <w:bottom w:val="dashed" w:sz="12" w:space="0" w:color="64748B"/>
+            <w:right w:val="dashed" w:sz="12" w:space="0" w:color="64748B"/>
+        </w:tblBorders>
+        <w:tblLayout w:type="fixed"/>
+        <w:tblCellMar>
+            <w:top w:w="160" w:type="dxa"/>
+            <w:bottom w:w="160" w:type="dxa"/>
+            <w:left w:w="200" w:type="dxa"/>
+            <w:right w:w="200" w:type="dxa"/>
+        </w:tblCellMar>
+    </w:tblPr>
+    '''
+    tbl._tbl.replace(tbl._tbl.tblPr, parse_xml(tblPr_xml))
+    
+    tblGrid = tbl._tbl.tblGrid
+    for c in list(tblGrid):
+        tblGrid.remove(c)
+    tblGrid.append(parse_xml(f'<w:gridCol {nsdecls("w")} w:w="{width_dxa}"/>'))
+    
+    row = tbl.rows[0]
+    trPr = row._tr.get_or_add_trPr()
+    # height_pt to dxa (1 pt = 20 dxa)
+    h_dxa = int(height_pt * 20)
+    trHeight = parse_xml(f'<w:trHeight {nsdecls("w")} w:val="{h_dxa}" w:hRule="atLeast"/>')
+    trPr.append(trHeight)
+    
+    cell = row.cells[0]
+    tcPr = cell._tc.get_or_add_tcPr()
+    tcW = tcPr.find(qn('w:tcW'))
+    if tcW is not None:
+        tcW.set(qn('w:w'), str(width_dxa))
+        tcW.set(qn('w:type'), 'dxa')
+    set_cell_shading(cell, "F8FAFC")
+    cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+    
+    p1 = cell.paragraphs[0]
+    p1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p1.paragraph_format.space_before = Pt(8)
+    p1.paragraph_format.space_after = Pt(2)
+    r_cam = p1.add_run("📷 [ PHOTO / SCREENSHOT RESERVED SPACE ]")
+    format_run(r_cam, name=DEFAULT_FONT, size_pt=11, color=COLOR_NAVY, bold=True)
+    
+    p2 = cell.add_paragraph()
+    p2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p2.paragraph_format.space_before = Pt(2)
+    p2.paragraph_format.space_after = Pt(2)
+    r_t = p2.add_run(title)
+    format_run(r_t, name=DEFAULT_FONT, size_pt=10, color=COLOR_TEAL, bold=True)
+    
+    p3 = cell.add_paragraph()
+    p3.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p3.paragraph_format.space_before = Pt(2)
+    p3.paragraph_format.space_after = Pt(2)
+    r_d = p3.add_run(description)
+    format_run(r_d, name=DEFAULT_FONT, size_pt=9, color=COLOR_SLATE, italic=True)
+    
+    p4 = cell.add_paragraph()
+    p4.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p4.paragraph_format.space_before = Pt(2)
+    p4.paragraph_format.space_after = Pt(8)
+    r_dim = p4.add_run(f"Recommended Dimensions: {aspect_hint} | Format: PNG / JPG High Resolution")
+    format_run(r_dim, name=DEFAULT_FONT, size_pt=8, color=COLOR_MUTED)
+    
+    if caption:
+        p_cap = doc.add_paragraph()
+        p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_cap.paragraph_format.space_before = Pt(4)
+        p_cap.paragraph_format.space_after = Pt(10)
+        run_cap = p_cap.add_run(caption)
+        format_run(run_cap, name=DEFAULT_FONT, size_pt=9, color=COLOR_MUTED, italic=True)
+    else:
+        p_after = doc.add_paragraph()
+        p_after.paragraph_format.space_before = Pt(0)
+        p_after.paragraph_format.space_after = Pt(6)
+
 def add_styled_table(doc, headers, data, col_dxa_widths):
     """
     Creates a perfectly aligned table matching the 9360 dxa (6.5 inch) text margins.
