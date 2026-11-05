@@ -100,17 +100,27 @@ def _vendor_leaderboard(summaries: list) -> dict:
 
 
 def _amount_distribution(summaries: list) -> dict:
-    means = np.array([s.amount_stats.get("mean", 0.0) for s in summaries
-                      if s.amount_stats])
-    medians = np.array([s.amount_stats.get("median", 0.0) for s in summaries
-                        if s.amount_stats])
-    weights = np.array([s.n_transactions for s in summaries], dtype=float)
+    valid_items = [
+        (float(s.amount_stats.get("mean", 0.0)),
+         float(s.amount_stats.get("median", 0.0)),
+         float(getattr(s, "n_transactions", 1) or 1))
+        for s in summaries
+        if getattr(s, "amount_stats", None) and isinstance(s.amount_stats, dict) and s.amount_stats
+    ]
+    if valid_items:
+        means = np.array([item[0] for item in valid_items], dtype=float)
+        medians = np.array([item[1] for item in valid_items], dtype=float)
+        weights = np.array([item[2] for item in valid_items], dtype=float)
+    else:
+        means = np.array([], dtype=float)
+        medians = np.array([], dtype=float)
+        weights = np.array([], dtype=float)
 
     def _pct(arr: np.ndarray, q: float) -> float:
         return round(float(np.percentile(arr, q)), 2) if len(arr) else 0.0
 
     weighted_mean = (float(np.average(means, weights=weights))
-                     if len(means) and weights.sum() > 0 else 0.0)
+                     if len(means) and weights.sum() > 0 else (float(np.mean(means)) if len(means) else 0.0))
     return {
         "fleet_weighted_mean_txn": round(weighted_mean, 2),
         "device_mean_txn_percentiles": {

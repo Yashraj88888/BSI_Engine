@@ -8,6 +8,7 @@ import 'models.dart';
 import 'models/sms_model.dart';
 import 'services/hive_encryption_service.dart';
 import 'services/sms_dedup_service.dart';
+import 'services/power_scheduler_service.dart';
 import 'sms_parser.dart';
 import 'sms_service.dart';
 import 'ui/diagnostics_screen.dart';
@@ -217,9 +218,25 @@ class _DashboardPageState extends State<DashboardPage> {
     _refreshStatus();
     _fetchBootstrap();
     _loadFromBox();
+    PowerSchedulerService().init(
+      onTriggerTraining: () async {
+        if (!_busy && _edgeForTraining.transactions.isNotEmpty) {
+          await _runTraining();
+        }
+      },
+      onStateChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
     if (widget.importSmsOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _readSms());
     }
+  }
+
+  @override
+  void dispose() {
+    PowerSchedulerService().dispose();
+    super.dispose();
   }
 
   void _initDevice() {
@@ -298,8 +315,12 @@ class _DashboardPageState extends State<DashboardPage> {
     final categories = <String, double>{};
     var spend = 0.0, income = 0.0;
     for (final tr in transactions) {
-      if (tr.isCredit) income += tr.amount;
-      else { spend += tr.amount; categories[tr.category] = (categories[tr.category] ?? 0) + tr.amount; }
+      if (tr.isCredit) {
+        income += tr.amount;
+      } else {
+        spend += tr.amount;
+        categories[tr.category] = (categories[tr.category] ?? 0) + tr.amount;
+      }
     }
     final fresh = EdgeDevice(deviceId: _edgeForTraining.deviceId, region: _edgeForTraining.region);
     fresh.ingestJson(transactions.map((tr) => {
@@ -365,66 +386,70 @@ class _DashboardPageState extends State<DashboardPage> {
       return;
     }
     setState(() => _busy = true);
-    try {
-      final b = _bootstrap ?? await _api.bootstrap();
-      if (b == null || b['global_flat'] == null) throw Exception('No global model from server');
-      final globalFlat = (b['global_flat'] as List).map((e) => (e as num).toDouble()).toList();
-      final roundId = (b['round_id'] as num?)?.toInt() ?? 0;
-      final modelVersion = (b['model_version'] as num?)?.toInt() ?? 0;
-      if (globalFlat.length != BsiConfig.featureDim * BsiConfig.nClasses + BsiConfig.nClasses) {
-        throw Exception('global_flat len ${globalFlat.length} != 1584');
+    await PowerSchedulerService().executeMonitoredTraining(() async {
+      try {
+        final b = await _api.bootstrap() ?? _bootstrap;
+        if (b == null || b['global_flat'] == null) throw Exception('No global model from server');
+        final globalFlat = (b['global_flat'] as List).map((e) => (e as num).toDouble()).toList();
+        final roundId = (b['round_id'] as num?)?.toInt() ?? 0;
+        final modelVersion = (b['model_version'] as num?)?.toInt() ?? 0;
+        if (globalFlat.length != BsiConfig.featureDim * BsiConfig.nClasses + BsiConfig.nClasses) {
+          throw Exception('global_flat len ${globalFlat.length} != 1584');
+        }
+        final (xAll, yAll) = _edgeForTraining.trainingTensors();
+        final n = xAll.length;
+        final nTrain = (n * 0.8).floor();
+        final xTrain = xAll.sublist(0, nTrain);
+        final yTrain = yAll.sublist(0, nTrain);
+        final xVal = nTrain < n ? xAll.sublist(nTrain) : <List<double>>[];
+        final yVal = nTrain < n ? yAll.sublist(nTrain) : <int>[];
+        final modelBefore = SoftmaxClassifier()..setFlat(List<double>.from(globalFlat));
+        final probsBefore = xTrain.isEmpty ? <List<double>>[] : modelBefore.predictProba(xTrain);
+        final lossBefore = probsBefore.isEmpty ? 0.0 : _crossEntropy(probsBefore, yTrain);
+        final client = FLClient(deviceId: _edgeForTraining.deviceId, X: xTrain, y: yTrain, xVal: xVal, yVal: yVal);
+        final modelTmp = SoftmaxClassifier()..setFlat(List<double>.from(globalFlat));
+        modelTmp.train(xTrain, yTrain, epochs: BsiConfig.localEpochs, lr: BsiConfig.localLr, batch: BsiConfig.localBatch, seed: 42);
+        final rawDelta = List<double>.generate(globalFlat.length, (i) => modelTmp.getFlat()[i] - globalFlat[i]);
+        final deltaNormBefore = sqrt(rawDelta.fold(0.0, (a, b) => a + b * b));
+        final clipped = clipDelta(rawDelta, BsiConfig.dpClipNorm);
+        final deltaNormAfter = sqrt(clipped.fold(0.0, (a, b) => a + b * b));
+        final (delta, nEx) = client.localUpdate(List<double>.from(globalFlat), roundSeed: 42, nParticipants: 20);
+        final eval = client.evaluate(List<double>.from(globalFlat));
+        final cm = eval.$3;
+        final ok = await _api.uploadUpdate(
+            deviceId: _edgeForTraining.deviceId,
+            region: _edgeForTraining.region,
+            roundId: roundId,
+            modelVersion: modelVersion,
+            nExamples: nEx,
+            deltaFlat: delta,
+            evalExamples: eval.$2,
+            confusionMatrix: cm);
+        final lossAfter = (() {
+          final m = SoftmaxClassifier()..setFlat(List<double>.from(globalFlat));
+          final updated = List<double>.generate(globalFlat.length, (i) => globalFlat[i] + delta[i] / max(1, nEx));
+          m.setFlat(updated);
+          final p = xTrain.isEmpty ? <List<double>>[] : m.predictProba(xTrain);
+          return p.isEmpty ? 0.0 : _crossEntropy(p, yTrain);
+        })();
+        setState(() {
+          _diag = TrainingDiagnostics(
+              nTrain: nEx, nVal: eval.$2, lossBefore: lossBefore, lossAfter: lossAfter, deltaNormBefore: deltaNormBefore, deltaNormAfter: deltaNormAfter, noiseMultiplier: BsiConfig.dpNoiseMultiplier, roundId: roundId, modelVersion: modelVersion, timestamp: DateTime.now(), result: ok ? 'uploaded' : 'upload failed');
+          _message = ok ? 'Delta uploaded (len ${delta.length}, norm ${deltaNormAfter.toStringAsFixed(3)}). Encrypted rows stayed on device.' : 'Upload failed';
+          _bootstrap = b;
+        });
+        if (ok) {
+          await _uploadSummary();
+        }
+        await _refreshStatus();
+      } catch (e) {
+        setState(() => _message = e.toString().replaceFirst('Exception: ', ''));
+      } finally {
+        if (mounted) setState(() => _busy = false);
       }
-      final (xAll, yAll) = _edgeForTraining.trainingTensors();
-      final n = xAll.length;
-      final nTrain = (n * 0.8).floor();
-      final xTrain = xAll.sublist(0, nTrain);
-      final yTrain = yAll.sublist(0, nTrain);
-      final xVal = nTrain < n ? xAll.sublist(nTrain) : <List<double>>[];
-      final yVal = nTrain < n ? yAll.sublist(nTrain) : <int>[];
-      final modelBefore = SoftmaxClassifier()..setFlat(List<double>.from(globalFlat));
-      final probsBefore = xTrain.isEmpty ? <List<double>>[] : modelBefore.predictProba(xTrain);
-      final lossBefore = probsBefore.isEmpty ? 0.0 : _crossEntropy(probsBefore, yTrain);
-      final client = FLClient(deviceId: _edgeForTraining.deviceId, X: xTrain, y: yTrain, xVal: xVal, yVal: yVal);
-      final modelTmp = SoftmaxClassifier()..setFlat(List<double>.from(globalFlat));
-      modelTmp.train(xTrain, yTrain, epochs: BsiConfig.localEpochs, lr: BsiConfig.localLr, batch: BsiConfig.localBatch, seed: 42);
-      final rawDelta = List<double>.generate(globalFlat.length, (i) => modelTmp.getFlat()[i] - globalFlat[i]);
-      final deltaNormBefore = sqrt(rawDelta.fold(0.0, (a, b) => a + b * b));
-      final clipped = clipDelta(rawDelta, BsiConfig.dpClipNorm);
-      final deltaNormAfter = sqrt(clipped.fold(0.0, (a, b) => a + b * b));
-      final (delta, nEx) = client.localUpdate(List<double>.from(globalFlat), roundSeed: 42, nParticipants: 20);
-      final eval = client.evaluate(List<double>.from(globalFlat));
-      final cm = eval.$3;
-      final ok = await _api.uploadUpdate(
-          deviceId: _edgeForTraining.deviceId,
-          region: _edgeForTraining.region,
-          roundId: roundId,
-          modelVersion: modelVersion,
-          nExamples: nEx,
-          deltaFlat: delta,
-          evalExamples: eval.$2,
-          confusionMatrix: cm);
-      final lossAfter = (() {
-        final m = SoftmaxClassifier()..setFlat(List<double>.from(globalFlat));
-        final updated = List<double>.generate(globalFlat.length, (i) => globalFlat[i] + delta[i] / max(1, nEx));
-        m.setFlat(updated);
-        final p = xTrain.isEmpty ? <List<double>>[] : m.predictProba(xTrain);
-        return p.isEmpty ? 0.0 : _crossEntropy(p, yTrain);
-      })();
-      setState(() {
-        _diag = TrainingDiagnostics(
-            nTrain: nEx, nVal: eval.$2, lossBefore: lossBefore, lossAfter: lossAfter, deltaNormBefore: deltaNormBefore, deltaNormAfter: deltaNormAfter, noiseMultiplier: BsiConfig.dpNoiseMultiplier, roundId: roundId, modelVersion: modelVersion, timestamp: DateTime.now(), result: ok ? 'uploaded' : 'upload failed');
-        _message = ok ? 'Delta uploaded (len ${delta.length}, norm ${deltaNormAfter.toStringAsFixed(3)}). Encrypted rows stayed on device.' : 'Upload failed';
-        _bootstrap = b;
-      });
-      if (ok) {
-        await _uploadSummary();
-      }
-      await _refreshStatus();
-    } catch (e) {
-      setState(() => _message = e.toString().replaceFirst('Exception: ', ''));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    }, () {
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _uploadSummary() async {
@@ -565,7 +590,11 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
         ]),
         const SizedBox(height: 18),
-        if (_diag != null) _diagnosticsCard(_diag!),
+        _powerCard(),
+        if (_diag != null) ...[
+          const SizedBox(height: 14),
+          _diagnosticsCard(_diag!),
+        ],
         if (_bootstrap != null) ...[
           const SizedBox(height: 12),
           Container(width: double.infinity, color: Colors.white, padding: const EdgeInsets.all(14), child: Text('bootstrap: round ${_bootstrap!['round_id']} · model ${_bootstrap!['model_version']} · pending ${_bootstrap?['pending_updates'] ?? '?'} · feature_dim ${_bootstrap!['config']?['feature_dim'] ?? 143}', style: const TextStyle(fontSize: 12, color: Color(0xff657178)))),
@@ -591,6 +620,140 @@ class _DashboardPageState extends State<DashboardPage> {
         _row('timestamp', d.timestamp.toIso8601String()),
         _row('result', d.result),
       ]));
+
+  Widget _powerCard() {
+    final ps = PowerSchedulerService();
+    final isChg = ps.isCharging;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isChg ? const Color(0xff10b981) : const Color(0xffe2e8f0),
+          width: isChg ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    isChg ? Icons.battery_charging_full : Icons.battery_std,
+                    color: isChg ? const Color(0xff10b981) : const Color(0xff657178),
+                    size: 22,
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Power & Battery Profile',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isChg ? const Color(0xffecfdf5) : const Color(0xfff1f5f9),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  isChg ? 'AC WALL POWER' : 'BATTERY (${ps.batteryLevel}%)',
+                  style: TextStyle(
+                    color: isChg ? const Color(0xff059669) : const Color(0xff475569),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Measured Drain',
+                        style: TextStyle(fontSize: 11, color: Color(0xff657178))),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${ps.lastMeasuredDrain.toStringAsFixed(2)}%',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: ps.lastMeasuredDrain == 0.0
+                            ? const Color(0xff10b981)
+                            : const Color(0xfff59e0b),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Hardware Policy',
+                        style: TextStyle(fontSize: 11, color: Color(0xff657178))),
+                    const SizedBox(height: 2),
+                    Text(
+                      isChg ? 'Zero Cell Depletion' : 'Micro-Burst (<0.001%)',
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xff1e293b)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Auto-Train on Charging',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  Text(
+                    'Triggers every ${ps.intervalMinutes}m on AC power',
+                    style: const TextStyle(fontSize: 11, color: Color(0xff657178)),
+                  ),
+                ],
+              ),
+              Switch(
+                value: ps.autoTrainingEnabled,
+                activeColor: const Color(0xff10b981),
+                onChanged: (val) {
+                  ps.setAutoTrainingEnabled(val, () {
+                    if (mounted) setState(() {});
+                  });
+                },
+              ),
+            ],
+          ),
+          if (ps.lastStatusMessage.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Status: ${ps.lastStatusMessage}',
+              style: const TextStyle(
+                  fontSize: 11,
+                  fontStyle: FontStyle.italic,
+                  color: Color(0xff64748b)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _row(String k, String v) => Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(k, style: const TextStyle(color: Color(0xff657178), fontSize: 12)), Text(v, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))]));
 }
