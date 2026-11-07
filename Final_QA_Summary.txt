@@ -1,0 +1,40 @@
+BSI ENGINEERING REPORT - FINAL QA SUMMARY
+Date: 8 November 2026
+
+DELIVERABLES
+- Source: build_pdf_report_final.py
+- PDF: output/pdf/BSI_Comprehensive_Project_Report_Final.pdf
+- Asset audit: Visual_Asset_Audit.csv
+- Self-contained ZIP: BSI_Final_Report_Package.zip
+
+BUILD AND FORMAT
+- Python syntax compilation: PASS (python3 -m py_compile).
+- ReportLab build: PASS using ReportLab 5.0.1 and Pillow 12.3.0.
+- PDF: 33 pages, A4 (595.276 x 841.89 pt), numbered 1 through 33.
+- All 33 pages rendered successfully with Poppler and were inspected as a contact sheet; equation, figure, cover, and long-table pages were checked at page resolution.
+- The script now resolves assets relative to its own location, preflights every required visual, and writes one final PDF under output/pdf/.
+- The design uses embedded DejaVu Serif fonts, wider academic margins, restrained navy headings, readable body and table styles, and consistent running furniture.
+- Tables scale to the A4 content width, split by row as needed, and repeat their title/header rows on continuation pages.
+- Images use proportional fitting; physical phone and mobile screenshots no longer use forced width/height pairs. Figures remain with captions. Forced page breaks that caused large gaps were removed.
+- Scientific powers and selected equation subscripts/superscripts are formatted in ReportLab; all displayed numerical values and equations were retained.
+- PDF text extraction contained the rupee sign and Greek/math symbols; no square-box or replacement characters were detected.
+
+CONTENT AND ASSETS
+- The original report's substantive chapter sequence was retained. All 17 data/reference arrays remain; the 133 original table data rows and 10 bibliography entries remain. Selected wording was revised to distinguish live testing from simulation and to remove unsupported rhetorical claims.
+- The one original application-row description about aggregate privacy was revised to state the need for separate privacy assessment. The 13.24% fleet forecast MAPE label was corrected from 'median' to 'mean' to match the existing benchmark table (11.95% median, 13.24% mean); the values were unchanged.
+- All 15 visual assets in artifacts/report_assets are embedded. This includes the 14 named in the request and the additional mobile_app_mockup.png.
+- Every PDF embedded visual was extracted and compared with its original: 15/15 exact RGB pixel matches, with original pixel dimensions preserved. See Visual_Asset_Audit.csv for page locations and SHA-256 hashes.
+- No image is missing. No original asset was deleted, cropped, redrawn, or replaced.
+
+TECHNICAL ITEMS FOR PROJECT OWNER TO VERIFY
+1. The live cloud endpoint's deployment status and the reported 38/38 application tests were not independently rerun as part of this report-generator QA. Confirm them before submission.
+2. SecAgg+ pairwise masking and dropout recovery are described as simulated in the revised report; the live endpoint is described as using TLS and noisy updates. Verify the precise production protocol and the stated collusion threshold against implementation and test evidence.
+3. The 100% live holdout score is based on 20 examples, whereas a separate 57-example split is reported at 92.98%, and 93.40% is described as a server-calibrated lower bound. Keep these as distinct measures in any presentation of model accuracy.
+4. The reported RDP epsilon values, Gaussian noise calibration, sampling assumptions, and the boundary between formally accounted model updates and summary telemetry need an independent privacy-accounting review before making a formal guarantee.
+5. The 0.005 ms forward-pass value is a device microbenchmark; it should not be presented as end-to-end mobile application latency.
+6. Claims about the DPDP Act, RBI directions, GDPR mapping, security certification, and regulatory alignment require legal or institutional verification. The bibliography was preserved without adding unverified citations.
+
+REBUILD
+From the package root, with Python 3.12+, ReportLab and Pillow installed, run:
+    python3 build_pdf_report_final.py
+The script requires artifacts/report_assets/ and artifacts/report_fonts/ beside it. No network access is required.
