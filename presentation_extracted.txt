@@ -1,0 +1,835 @@
+A Privacy-Preserving On-Device Intelligence & Federated Learning Framework for Consumer Personal Finance
+
+Behavioral Spending
+Insights Engine
+Raw data stays on the phone. Only intelligence travels.
+Mentor: Dr. Sandhya Parasnath Dubey · Assistant Professor, Dept. of Computer & Communication Engg. (CCE)
+
+Yashraj Sandeep Sakunde
+
+Aditanshu Jayanta Sahu
+
+Anuj Shukla
+
+230953172
+
+230953444
+
+230953470
+
+Federated Learning & Evaluation
+Metrics
+
+Edge Engineering & UI
+
+Graph Analytics, Cloud, Aggregation
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+Problem Statement & Motivation
+
+7:42 AM
+
+The SMS lands
+
+The app uploads it
+
+One breach
+
+₹250 Cr penalty
+
+You pay ₹649 for breakfast
+on UPI.
+
+Merchant, amount, time
+and location in plain text.
+
+Every message is copied to
+a central data lake.
+
+One database. Millions of
+financial lives exposed.
+
+DPDP Act 2023 liability for
+the company.
+
+14B+
+
+₹250 Cr
+
+1
+
+65%+
+
+UPI payments every month, each
+one an SMS receipt
+
+maximum DPDP Act 2023
+penalty; GDPR demands privacy
+by design
+
+central database = one high-value
+target for attackers
+
+users abandon onboarding when
+asked for continuous SMS access
+
+Problem statement: how can a finance app categorize spending, flag anomalies, forecast cashflow and report macro
+insight from bank SMS, without raw data ever leaving the phone?
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+2
+
+Objectives: Four Pillars of the BSI Engine
+
+PILLAR 1 · EDGE AUTONOMY
+
+PILLAR 2 · FEDERATED SYNC
+
+143-D feature contract using only ~6.3 KB RAM
+Pure-Dart softmax in 0.008 ms, MAD anomalies, 13.24% median
+MAPE forecast
+Zero data egress: raw SMS never leaves the phone
+
+Stratified FedAvg across 100 devices in 6 metros
+Uplink is a 1,584-float delta, never text or merchants
+SecAgg+ masking and distributed DP (σ = 1.2, ε = 6.007)
+
+PILLAR 3 · MACRO ECONOMETRICS
+
+PILLAR 4 · MLOPS GOVERNANCE
+
+Gini/Lorenz spend inequality across metros
+HHI merchant concentration and PPP indices
+NetworkX P2P debt netting with triangular-cycle detection
+
+5 automated quality gates and privacy-loss tracking
+Distilled 8 µs student model at 88.94% accuracy
+Frozen API contract, 38/38 tests passed, zero regressions
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+3
+
+Related Work: Three Paradigms Compared
+
+Traditional Central Cloud
+
+Isolated Edge Apps
+
+BSI Engine
+
+DATA STORAGE
+
+DATA STORAGE
+
+DATA STORAGE
+
+Central corporate database
+
+Local smartphone storage
+
+On-device SQLCipher (AES-256)
+
+BREACH EXPOSURE
+
+BREACH EXPOSURE
+
+BREACH EXPOSURE
+
+Single point of failure
+
+Zero: completely isolated
+
+No raw cloud data stored or sent
+
+FLEET INSIGHTS
+
+FLEET INSIGHTS
+
+FLEET INSIGHTS
+
+Available, at a privacy cost
+
+None: no fleet-wide context
+
+Privacy-safe aggregates + RDP
+
+LATENCY
+
+LATENCY
+
+LATENCY
+
+200–800 ms
+
+Under 5 ms
+
+0.008 ms (8 µs)
+
+TRADE-OFF
+
+TRADE-OFF
+
+TRADE-OFF
+
+High DPDP penalty risk
+
+Private, but no ecosystem insight
+
+DPDP & GDPR privacy by design
+
+BUILDS ON FedAvg (McMahan et al., 2017) · DP-SGD (Abadi et al., 2016) · Secure Aggregation (Bonawitz et al., 2017) · Rényi DP (Mironov, 2017) · Distillation (Hinton et al.,
+2015) · AIDS (Deaton & Muellbauer, 1980)
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+4
+
+System Architecture: Three Tiers, One Privacy Firewall
+TIER 1 · ON-DEVICE EDGE
+
+TIER 2 · PRIVACY FIREWALL
+
+Flutter / Android
+
+TIER 3 · CLOUD & ANALYTICS
+Python / Flask · port 5050
+
+L2 clipping: C = 2.0
+SMS / UPI alerts in SQLCipher (AES-256)
+
+SecAgg+ secure aggregator
+
+Gaussian noise: σ = 1.2
+143-D feature extractor
+
+SecAgg+ zero-sum masks
+
+FedAvg global model, η_s = 2.2 × 0.95^(t−1)
+
+Softmax classifier + MAD + Holt (0.008 ms)
+
+POST /api/mobile/update · 1,584 floats
+
+5 MLOps quality gates
+
+Mini-batch SGD: 12 epochs, lr 0.65, batch 32
+
+POST /api/mobile/summary · aggregates
+
+Knowledge distillation → student
+
+GET /api/mobile/bootstrap · student weights
+
+Privacy-safe summaries (histograms, totals)
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+Gini · HHI · K-Means · AIDS · P2P graph
+
+5
+
+Simulated Fleet: 100 Non-IID Devices, 6 Metros
+Devices per metro (100 total)
+22.0
+
+1.0
+
+100
+
+20,412
+
+85 / 15
+
+devices
+
+transactions, 140–260
+per device
+
+train / validation split
+per device
+
+20.0
+
+2.0
+
+Source: synthetic generator (data/generate.py)
+SMS templates: HDFC, SBI, ICICI, Axis, Kotak
+18 rounds · 20 of 100 devices per round · Dirichlet α = 0.5
+
+18.0
+
+3.0
+
+15.0
+
+4.0
+
+Tech: rent, utilities, home office, food delivery
+13.0
+
+5.0
+
+Student: dining, cafes, streaming, transit, P2P splits
+12.0
+
+6.0
+0
+
+5
+
+10
+
+15
+
+20
+
+25
+
+Family: groceries, healthcare, EMIs, childcare
+
+Bengaluru
+
+Mumbai
+
+Delhi-NCR
+
+Hyderabad
+
+Chennai
+
+Pune
+
+22 devices
+
+20 devices
+
+18 devices
+
+15 devices
+
+13 devices
+
+12 devices
+
+Rent, tech retail, dining,
+Swiggy/Zepto
+
+Transit, food, lifestyle,
+entertainment
+
+Retail, dining, utilities,
+vehicle fuel
+
+Food, electronics,
+healthcare, commute
+
+Groceries, utilities,
+household, transit
+
+Education, cafes, rent,
+P2P splits
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+6
+
+Methodology 1: Transaction Categorization
+143 features × 11 categories + 11 biases = 1,584 model parameters
+Dense Statistical
+
+Hashed Merchant Bins
+
+Dims 0–9 · 10 features
+
+Dims 10–137 · 128 bins
+
+log₁₀(amount + 1) / 12, paisa fraction,
+round-value flag
+Hour and weekday as sin / cos cycles
+Weekend, day-of-month, credit (+1) /
+debit (−1)
+
+Feature vector
+x
+
+∈ ℝ¹⁴³
+
+Payment Channel
+
+MD5(merchant) mod 128 → one-hot slot
+No vocabulary to sync, ~6.3 KB RAM
+Collisions resolved by amount, channel,
+time
+
+Dims 138–142 · 5 slots
+
+UPI · Card · Netbanking · Wallet · Cash
+Netbanking → Rent, UPI → Food, Card →
+Retail
+Strong inductive bias for the classifier
+
+Logits
+
+Stable softmax
+
+Decision
+
+Local training
+
+z = xW + b
+
+11 category probabilities
+
+argmax → category
+
+SGD · B = 32 · lr 0.65 · 12
+epochs
+
+Loss: categorical cross-entropy · gradients
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+∇W = (1/B) Xᵀ(ŷ − y) · inference in 8 µs, fully offline
+7
+
+Methodology 2: Anomaly Detection & Forecasting
+Softmax Spend Classifier
+
+MAD Anomaly Detection
+
+Decomposed Holt Forecast
+
+0.008 ms
+
+0.9901
+
+13.24%
+
+per inference, 1,584 params
+
+ROC-AUC on 439 injected anomalies
+
+median MAPE (SLA ≤ 15%)
+
+143 inputs → 11 categories
+Pure Dart, no external C++ runtime
+Convex loss: stable federated convergence
+
+Flag if 0.6745·|x − median| / MAD ≥ 3.0
+Category-conditional, 50% breakdown
+point
+Large legitimate bills do not blind it
+
+Ŝ₃₀ = recurring bills + 30 × daily burn
+Recurring: ≥ 3 payments, CoV ≤ 0.35
+Damped Holt (α = 0.2, β = 0.1) for variable
+spend
+
+WHY LINEAR + STATISTICAL BEATS ON-DEVICE LLMS
+
+On-device SLM (Llama-3-1B / Gemma-2B)
+1.5–2.0 GB RAM · 300–800 ms · heavy battery drain · nondeterministic text
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+BSI Edge Engine (Linear + MAD + Holt)
+vs
+
+6.3 KB RAM · 8 µs · zero battery impact · deterministic · provable
+convergence
+
+8
+
+Methodology 3: Federated Learning & Differential Privacy
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+Local SGD
+
+Delta
+
+Clip
+
+Noise
+
+Mask
+
+FedAvg
+
+12 epochs, lr 0.65,
+batch 32
+
+Δθ = θ_local − θ_global
+
+‖Δθ‖₂ ≤ C = 2.0
+
+Gaussian σ = 1.2 (Box–
+Muller)
+
+SecAgg+ zero-sum
+masks
+
+η_s = 2.2 × 0.95^(t−1)
+
+Protocol at a glance
+20 of 100 devices sampled per round (q = 0.20)
+Uplink: 1,584-float delta only, never text or merchants
+Pairwise masks r(u,v) = −r(v,u) cancel in the sum
+RDP accountant: α [1.1, 64], δ = 10⁻⁵
+Distillation: teacher → 8 µs student (τ = 3.0, α = 0.7)
+
+∈
+
+Privacy budget ε (RDP, δ = 10⁻⁵)
+Round 17
+
+5.8866
+
+Round 18
+
+6.0071
+ε = 6.0 ceiling
+
+Round 18 slightly overshoots (discrete RDP), so training stops at Round 17 to
+keep ε ≤ 6.0, retaining 91.35% validation accuracy.
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+9
+
+Results: Convergence & Quality Gates
+Quality gate
+
+Round 8
+
+first round above the 88% gate
+(89.61%)
+
+88.94%
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+Target
+
+Round 18
+
+Accuracy
+
+≥ 88%
+
+91.72%
+
+Macro-F1
+
+≥ 0.850
+
+0.870
+
+Forecast MAPE
+
+≤ 15%
+
+13.24%
+
+Anomaly AUC
+
+≥ 0.750
+
+0.9901
+
+Edge latency
+
+≤ 500 ms
+
+0.008 ms
+
+distilled student on real data
+(83.7% teacher agreement)
+
+8 µs
+
+Status
+
+✔ PASS
+✔ PASS
+✔ PASS
+✔ PASS
+✔ PASS
+
+inference, ≈58,000× under the
+500 ms SLA
+
+10
+
+Baseline Comparison: Isolated Local vs. Federated
++9.12 pp
+
+Per-device accuracy (%), 100 devices, equal compute
+Local-only (216 epochs)
+
+Federated (18 rounds × 12 epochs)
+
+fleet mean accuracy lift
+
+100
+
+90
+
+92.0
+
+91.7
+
+90.1
+
++22.09 pp
+
+87.7
+82.6
+
+80
+
+worst device: 67.98% → 90.07%
+70
+68.0
+
+SD 4.8 → 0.5
+
+60
+
+50
+
+1.0
+
+2.0
+
+3.0
+
+far more consistent across devices
+
+Why it works: persona skew starves isolated phones of rare categories (Medical, Education). Federated consensus shares global representations
+without sharing raw data.
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+11
+
+Results: Live Dashboard & Mobile App
+₹20.684M
+
+₹20.695M
+
+₹11,088
+
+100
+
+439
+
+fleet spend
+
+fleet income
+
+net savings
+
+active devices
+
+anomalies
+
+Categorized offline
+Swiggy UPI → Food in 8 µs
+
+Anomaly flagged
+BESCOM bill caught by
+MAD
+
+Federated sync
+Round 18/18, noise
+σ = 1.2
+
+Live at bsi-engine.onrender.com · 7 tabs: Overview · Federated AI · Privacy · Trends · Analytics · Reconcile · System · 5 REST endpoints
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+12
+
+Population Econometrics & P2P Debt Graph
+
+0.3842
+
+842.1
+
+118.4 / 89.2
+
+K=4
+
+spend Gini across devices (income
+Gini 0.3912)
+
+fleet merchant HHI: unconcentrated
+(< 1,500)
+
+PPP index, Mumbai vs Chennai
+(national = 100)
+
+behavioral cohorts from coarse
+aggregates
+
+Cashflow fragility (Basel III)
+Resilient
+
+Moderate
+
+Vulnerable
+
+Behavioral cohorts (K-Means, % of devices)
+Critical
+
+Lifestyle
+
+Commuters
+
+Frugal Savers
+
+P2P split network (NetworkX)
+
+Home & Family
+
+B
+A
+C
+D
+Red loop A → B → C → A is netted out
+
+₹602.8k
+
+floating volume, 384
+split events
+
+64.2%
+
+bilateral reciprocity
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+4.2 days
+
+mean settlement ·
+12.4% unsettled
+
+6 cycles
+
+netted: ₹18,400 of
+transfers saved
+
+13
+
+Contributions & Limitations
+WHO BUILT WHAT
+
+LIMITATIONS
+
+Yashraj Sandeep Sakunde
+
+Simulated fleet
+
+Federated Learning & Evaluation
+
+100 devices are synthetic (single process); only one real phone
+is live.
+
+FL engine (FedAvg + decay), RDP privacy accountant, server
+orchestrator, 5 MLOps gates
+
+Simulated SecAgg+
+Zero-sum masking is simulated, not a hardened production
+protocol.
+
+Aditanshu Jayanta Sahu
+Edge Engineering & UI
+
+143-D feature contract, regex SMS parser, SQLCipher storage, MAD
+anomaly engine, Flutter app
+
+Tight privacy budget
+ε reaches 6.007 at Round 18, so training stops at Round 17
+(ε = 5.887).
+
+Linear model
+
+Anuj Shukla
+
+One softmax layer trades capacity for 8 µs speed; student–
+teacher agreement is 83.7%.
+
+Analytics, Cloud & API
+
+Platform scope
+
+Population econometrics, NetworkX debt graph, Flask REST API and
+web console
+
+SMS ingestion is Android-only; Render free tier adds ~30 s cold
+starts.
+
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+14
+
+Conclusion & Future Work
+
+91.72%
+
+ε ≤ 6.0
+
+8 µs
+
++9.12 pp
+
+0 bytes
+
+fleet accuracy
+
+privacy budget held (R17)
+
+on-device inference
+
+lift over local-only
+
+of raw data uploaded
+
+CONCLUSION
+
+FUTURE WORK
+
+Privacy by design
+Only clipped, noised, masked deltas leave the phone: DPDP and
+GDPR aligned.
+
+Better together
+Federation lifts every device, the weakest by +22.09 pp.
+
+Real multi-device pilot beyond the single live phone
+Production-grade SecAgg+ with dropout handling
+Richer on-device models within the microsecond budget
+Adaptive clipping and personalization for a tighter ε
+iOS support and wider bank / UPI coverage
+
+Production-ready
+Five quality gates, a frozen API contract, 38/38 tests passing.
+
+Thank you · Questions?
+School of Computer Engineering | B.Tech Minor Project (2025-26)
+
+15
+
+
